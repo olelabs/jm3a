@@ -318,6 +318,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final p = _profile!;
     final friends = context.watch<FriendsProvider>();
     final theme = context.theme;
+    // Only packs the CURRENT VIEWER can use (free or actively entitled) —
+    // for every profile incl. Jma3a Official. The queries already filter
+    // server-side; this is the same rule applied again before rendering,
+    // and it also drives the pack count so hidden packs leave no trace.
+    final packProvider = context.watch<PackProvider>();
+    final visiblePacks = packProvider.visibleToViewer(_packs);
+    final visibleMostPlayed = packProvider.visibleToViewer(_mostPlayed);
 
     // Official Jma3a system creator profile: a completely different,
     // minimal screen — no edit/follow/friend actions, no stats beyond
@@ -376,7 +383,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ),
                 const SizedBox(height: 8),
               ],
-              if (_packs.isNotEmpty) ...[
+              if (visiblePacks.isNotEmpty) ...[
                 _SectionHeader(
                   title: context.l10n.friendsCreatedBy(p.displayName),
                   emoji: '🎴',
@@ -391,7 +398,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   child: GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _packs.length,
+                    itemCount: visiblePacks.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -400,9 +407,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           childAspectRatio: 0.78,
                         ),
                     itemBuilder: (_, i) => _OfficialPackGridTile(
-                      pack: _packs[i],
+                      pack: visiblePacks[i],
                       onTap: () => context.push(
-                        '${RouteNames.marketplace}/pack/${_packs[i].id}',
+                        '${RouteNames.marketplace}/pack/${visiblePacks[i].id}',
                       ),
                     ).animate(delay: (i * 40).ms).fadeIn(),
                   ),
@@ -440,8 +447,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     // item for a viewer who doesn't own it — same free-or-owned rule as
     // every other pack surface, applied here for the current viewer via
     // the existing PackProvider (not a second ownership check).
-    final packProvider = context.watch<PackProvider>();
-    final visibleMostPlayed = _mostPlayed.where(packProvider.isOwned).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -538,7 +543,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       gamesLabel: context.l10n.profileGames,
                       friends: p.friendsCount,
                       friendsLabel: context.l10n.profileFriends,
-                      packs: p.packsCount,
+                      packs: visiblePacks.length,
                       packsLabel: context.l10n.profilePacks,
                       followers: p.followersCount,
                       followersLabel: context.l10n.profileFollowers,
@@ -606,7 +611,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  if (!p.isBlocked && !p.isBlockedBy && _packs.isNotEmpty) ...[
+                  if (!p.isBlocked && !p.isBlockedBy && visiblePacks.isNotEmpty) ...[
                     _SectionHeader(
                       title: context.l10n.friendsCreatedBy(p.displayName),
                       emoji: '🎴',
@@ -616,14 +621,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _packs.length,
+                        itemCount: visiblePacks.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 10),
                         itemBuilder: (_, i) =>
                             ProfilePackCard(
-                                  pack: _packs[i],
+                                  pack: visiblePacks[i],
                                   showStats: true,
                                   onTap: () => context.push(
-                                    '${RouteNames.marketplace}/pack/${_packs[i].id}',
+                                    '${RouteNames.marketplace}/pack/${visiblePacks[i].id}',
                                   ),
                                 )
                                 .animate(delay: (i * 40).ms)
@@ -635,7 +640,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ],
                   if (!p.isBlocked &&
                       !p.isBlockedBy &&
-                      _packs.isEmpty &&
+                      visiblePacks.isEmpty &&
                       visibleMostPlayed.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),

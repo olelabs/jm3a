@@ -8,6 +8,7 @@ import '../../../../core/extensions/context_ext.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../shared/widgets/cards/j_card.dart';
 import '../../data/offline_game_provider.dart';
 import '../../data/offline_repository.dart';
 import '../../domain/offline_session.dart';
@@ -93,7 +94,7 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
         ),
       );
     } else {
-      context.showErrorSnackBar('Could not resume session.');
+      context.showErrorSnackBar(context.l10n.offlineCouldNotResume);
     }
   }
 
@@ -122,13 +123,17 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    // Offline games are local: they are reachable and playable whether or
+    // not the device has internet. A guest arrives here from Login; a
+    // signed-in user from the Rooms screen.
+    final isGuest = context.watch<AuthProvider>().isGuest;
 
     return ChangeNotifierProvider.value(
       value: _provider,
       child: Scaffold(
         appBar: AppBar(
           title: Text(context.l10n.offlinePlayTitle),
-          actions: [_StatusBadge(), const SizedBox(width: 8)],
+          actions: const [_LocalPlayBadge(), SizedBox(width: 8)],
         ),
         body: _checking
             ? const Center(child: CircularProgressIndicator())
@@ -138,7 +143,7 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Pack banner
-                    _PacksBanner(packCount: _packCount),
+                    _PacksBanner(packCount: _packCount, isGuest: isGuest),
                     const SizedBox(height: 20),
 
                     // Resume card
@@ -166,8 +171,8 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
                     // Pass & Play
                     _ModeCard(
                       emoji: '📱',
-                      title: 'Pass & Play',
-                      subtitle: 'One device. Players take turns.',
+                      title: context.l10n.offlinePassAndPlay,
+                      subtitle: context.l10n.offlinePassAndPlaySubtitle,
                       color: AppColors.navyBlue,
                       isEnabled: _packCount > 0,
                       onTap: () => _goToSetup(OfflineMode.passAndPlay),
@@ -178,9 +183,8 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
                     // LAN
                     _ModeCard(
                       emoji: '📡',
-                      title: 'LAN Multiplayer',
-                      subtitle:
-                          'Same WiFi / hotspot. Each player on their own device.',
+                      title: context.l10n.offlineLanMultiplayer,
+                      subtitle: context.l10n.offlineLanSubtitle,
                       color: AppColors.tealGreen,
                       isEnabled:
                           true, // Always enabled — join doesn't need packs
@@ -189,7 +193,7 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
 
                     if (_packCount == 0) ...[
                       const SizedBox(height: 20),
-                      _NoPacksNotice(onSignIn: _exitGuestMode),
+                      _NoPacksNotice(onSignIn: isGuest ? _exitGuestMode : null),
                     ],
 
                     const SizedBox(height: 24),
@@ -202,31 +206,29 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
   }
 }
 
-// ── Status badge ──────────────────────────────────────────────────────────────
+// ── Local play badge ──────────────────────────────────────────────────────────
+// Marks these games as local (device / same Wi-Fi), as opposed to online
+// rooms. Deliberately NOT a connectivity indicator: offline games work the
+// same with or without internet (the app-wide banner already reports
+// connectivity).
+class _LocalPlayBadge extends StatelessWidget {
+  const _LocalPlayBadge();
 
-class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    // In guest / offline mode this is always offline for multiplayer features.
-    const isOnline = false;
-    final color = isOnline ? AppColors.successGreen : AppColors.warningAmber;
+    const color = AppColors.tealGreen;
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsetsDirectional.only(end: 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
+          const Icon(Icons.phonelink_rounded, size: 14, color: color),
           const SizedBox(width: 4),
           Text(
-            isOnline ? 'Online' : 'Offline',
-            style: TextStyle(
-              fontSize: 12,
+            context.l10n.offlineLocalPlayBadge,
+            style: context.textTheme.labelSmall?.copyWith(
               color: color,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -238,17 +240,19 @@ class _StatusBadge extends StatelessWidget {
 // ── Pack availability banner ──────────────────────────────────────────────────
 
 class _PacksBanner extends StatelessWidget {
-  const _PacksBanner({required this.packCount});
+  const _PacksBanner({required this.packCount, required this.isGuest});
   final int packCount;
+  final bool isGuest;
 
   @override
   Widget build(BuildContext context) {
     final hasAny = packCount > 0;
     final color = hasAny ? AppColors.successGreen : AppColors.warningAmber;
     final icon = hasAny ? Icons.offline_pin_rounded : Icons.cloud_off_rounded;
+    final l10n = context.l10n;
     final text = hasAny
-        ? '$packCount pack${packCount == 1 ? '' : 's'} available offline'
-        : 'No packs downloaded. Sign in and download packs first.';
+        ? l10n.offlinePacksAvailable(packCount)
+        : (isGuest ? l10n.offlineNoPacksGuest : l10n.offlineNoPacksSignedIn);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -361,6 +365,7 @@ class _ModeCard extends StatelessWidget {
     required this.isEnabled,
     required this.onTap,
   });
+
   final String emoji;
   final String title;
   final String subtitle;
@@ -368,68 +373,59 @@ class _ModeCard extends StatelessWidget {
   final bool isEnabled;
   final VoidCallback onTap;
 
+  // Same structure as the Rooms screen's RoomCard: a theme-aware JCard with
+  // a tinted 48×48 emoji tile, a bold titleSmall line and a muted
+  // bodySmall line — so offline and online games read as one design.
   @override
   Widget build(BuildContext context) {
+    final theme = context.theme;
     return Opacity(
-      opacity: isEnabled ? 1.0 : 0.45,
-      child: GestureDetector(
+      opacity: isEnabled ? 1.0 : 0.55,
+      child: JCard(
         onTap: isEnabled
             ? onTap
-            : () => context.showSnackBar(
-                'Download packs first to play offline.',
-                isError: false,
+            : () => context.showSnackBar(context.l10n.offlineDownloadPacksFirst),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(12),
               ),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [color, color.withOpacity(0.8)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              child: Center(
+                child: Text(emoji, style: const TextStyle(fontSize: 24)),
+              ),
             ),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: color.withOpacity(0.2),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Text(emoji, style: const TextStyle(fontSize: 36)),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.8),
-                        fontSize: 13,
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Colors.white,
-                size: 24,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
     );
@@ -520,7 +516,10 @@ class _LanSheet extends StatelessWidget {
 
 class _NoPacksNotice extends StatelessWidget {
   const _NoPacksNotice({required this.onSignIn});
-  final VoidCallback onSignIn;
+
+  /// Guests only (leaves guest mode for sign-in). Null for signed-in users,
+  /// who download packs from the Packs tab instead.
+  final VoidCallback? onSignIn;
 
   @override
   Widget build(BuildContext context) {
@@ -541,21 +540,24 @@ class _NoPacksNotice extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              context.l10n.offlineSignInToDownload,
+              onSignIn != null
+                  ? context.l10n.offlineSignInToDownload
+                  : context.l10n.offlineNoPacksSignedIn,
               style: TextStyle(
                 fontSize: 13,
                 color: AppColors.infoBlue.withOpacity(0.9),
               ),
             ),
           ),
-          TextButton(
-            onPressed: onSignIn,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.infoBlue,
-              visualDensity: VisualDensity.compact,
+          if (onSignIn != null)
+            TextButton(
+              onPressed: onSignIn,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.infoBlue,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(context.l10n.signIn),
             ),
-            child: Text(context.l10n.signIn),
-          ),
         ],
       ),
     );

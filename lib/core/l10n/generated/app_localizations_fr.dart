@@ -6333,4 +6333,167 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get accessFeatEliteCreator =>
       'Remplit la condition d\'accès pour demander le statut de créateur vérifié';
+
+  @override
+  String get roomsOfflineGames => 'Jeux hors ligne';
+
+  @override
+  String get offlineLocalPlayBadge => 'Jeu local';
+
+  @override
+  String get offlinePassAndPlay => 'Passer et jouer';
+
+  @override
+  String get offlinePassAndPlaySubtitle =>
+      'Un seul appareil. Les joueurs jouent à tour de rôle.';
+
+  @override
+  String get offlineLanSubtitle =>
+      'Même Wi-Fi ou point d\'accès. Chaque joueur sur son propre appareil.';
+
+  @override
+  String offlinePacksAvailable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packs disponibles hors ligne',
+      one: '1 pack disponible hors ligne',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get offlineNoPacksGuest =>
+      'Aucun pack téléchargé. Connectez-vous et téléchargez d\'abord des packs.';
+
+  @override
+  String get offlineNoPacksSignedIn =>
+      'Aucun pack téléchargé pour l\'instant. Téléchargez des packs depuis l\'onglet Packs pour jouer hors ligne.';
+
+  @override
+  String get offlineDownloadPacksFirst =>
+      'Téléchargez d\'abord des packs pour jouer hors ligne.';
+
+  @override
+  String get offlineCouldNotResume => 'Impossible de reprendre la partie.';
+
+  @override
+  String get offlineStartSolo => 'Commencer en solo';
+
+  @override
+  String offlineStartGameCount(int count) {
+    return 'Lancer la partie ($count)';
+  }
+
+  @override
+  String get offlineConnectionFailed => 'Échec de la connexion';
+
+  @override
+  String get offlineHostDidNotRespond => 'L\'hôte n\'a pas répondu. Réessayez.';
+
+  @override
+  String offlineConnectionError(String error) {
+    return 'Erreur de connexion : $error';
+  }
+
+  @override
+  String get offlineLeaveGameTitle => 'Quitter la partie ?';
+
+  @override
+  String get offlineLeaveGameBody => 'Votre progression sera enregistrée.';
+
+  @override
+  String get offlineYourTurn => 'À vous de jouer !';
+
+  @override
+  String offlineNamesTurn(String name) {
+    return 'Au tour de $name';
+  }
+
+  @override
+  String get offlineYourAnswer => 'Votre réponse';
+
+  @override
+  String get offlineWhatDidYouDo => 'Qu\'avez-vous fait ?';
+
+  @override
+  String get offlineTypeYourAnswer => 'Tapez votre réponse…';
+
+  @override
+  String get offlineNoCaption => '(sans légende)';
+
+  @override
+  String get offlineChatHint => 'Discuter…';
+
+  @override
+  String get offlineTypeMessage => 'Tapez un message…';
+
+  @override
+  String offlineNameAlreadyAdded(String name) {
+    return '« $name » est déjà ajouté';
+  }
+
+  @override
+  String get offlineAddAtLeastTwoPlayers => 'Ajoutez au moins 2 joueurs';
+
+  @override
+  String get offlineEnterYourName => 'Entrez votre nom';
+
+  @override
+  String get offlineHostDefaultName => 'Hôte';
+
+  @override
+  String get offlineHostLanRoom => 'Héberger une salle LAN';
+
+  @override
+  String get offlinePassAndPlaySetup => 'Configuration Passer et jouer';
+
+  @override
+  String offlinePlayersOfMax(int count, int max) {
+    return 'Joueurs ($count/$max)';
+  }
+
+  @override
+  String get offlinePlayerName => 'Nom du joueur';
+
+  @override
+  String get offlineSetName => 'Valider';
+
+  @override
+  String get offlineAddPlayer => 'Ajouter';
+
+  @override
+  String get offlineCreateLanRoom => 'Créer une salle LAN';
+
+  @override
+  String get offlineYouSuffix => '(vous)';
+
+  @override
+  String get offlineHostLeftGame => 'L\'hôte a quitté la partie.';
+
+  @override
+  String get offlineRemovedByHost => 'L\'hôte vous a retiré de la salle.';
+
+  @override
+  String get avatarCollectionTitle => 'Collection d\'avatars';
+
+  @override
+  String get avatarCollectionHint => 'Choisissez un portrait prêt à l\'emploi';
+
+  @override
+  String get avatarCollectionMen => 'Hommes';
+
+  @override
+  String get avatarCollectionWomen => 'Femmes';
+
+  @override
+  String get avatarCollectionConfirm => 'Utiliser cet avatar';
+
+  @override
+  String get avatarCollectionCurrent => 'Actuel';
+
+  @override
+  String avatarCollectionItemLabel(int number) {
+    return 'Avatar $number';
+  }
 }

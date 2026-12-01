@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'core/extensions/context_ext.dart';
+import 'features/avatar/data/avatar_collection.dart';
 import 'features/avatar/presentation/avatar_creator_screen.dart';
+import 'features/avatar/presentation/collection_avatar_image.dart';
 
 const kStickerAssets = <String>[
   'assets/images/stickers/sticker_01.jpg',
@@ -261,7 +263,18 @@ class ReactionDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AvatarConfig.isAvatarReaction(value) && avatarConfig != null) {
+    if (AvatarConfig.isAvatarReaction(value) &&
+        avatarConfig != null &&
+        (!AvatarCollection.isPresetConfig(avatarConfig) ||
+            AvatarCollection.presetIdFrom(avatarConfig) != null)) {
+      // A collection avatar has no expression variants: the reaction shows
+      // the chosen portrait itself.
+      final presetId = AvatarCollection.presetIdFrom(avatarConfig);
+      if (presetId != null) {
+        return ClipOval(
+          child: CollectionAvatarImage(presetId: presetId, size: size * 1.6),
+        );
+      }
       final key = AvatarConfig.avatarReactionKey(value);
       final url = AvatarConfig.fromMap(avatarConfig!).reactionUrl(key);
       return ClipOval(
@@ -296,7 +309,12 @@ class EmojiReactionRow extends StatelessWidget {
   final Map<String, dynamic>? ownAvatarConfig;
   final Map<String, Map<String, dynamic>?> avatarConfigByValue;
 
-  bool get _hasAvatars => useAvatarMode && ownAvatarConfig != null;
+  // Avatar reactions need expression variants, which only builder avatars
+  // have; a collection portrait (one expression) uses the emoji picker.
+  bool get _hasAvatars =>
+      useAvatarMode &&
+      ownAvatarConfig != null &&
+      !AvatarCollection.isPresetConfig(ownAvatarConfig);
 
   void _openPicker(BuildContext context, {required bool avatars}) {
     final items = avatars

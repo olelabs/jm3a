@@ -34,6 +34,9 @@ class LanChatMessage {
   final DateTime ts;
 }
 
+/// Failure kinds the offline screens render as localized messages.
+enum OfflineErrorKind { hostLeft, removedByHost, resumeFailed, connectionFailed, other }
+
 class OfflineGameProvider extends ChangeNotifier {
   OfflineGameProvider({required OfflineRepository repository})
     : _repo = repository;
@@ -46,6 +49,11 @@ class OfflineGameProvider extends ChangeNotifier {
   GameEngineState? _state;
   OfflineLoadState _loadState = OfflineLoadState.idle;
   String? _error;
+
+  /// What kind of failure [error] describes, so screens can show a
+  /// localized message ([error] itself is English / technical detail).
+  OfflineErrorKind _errorKind = OfflineErrorKind.other;
+  OfflineErrorKind get errorKind => _errorKind;
   bool _isLanHost = false;
   bool _disposed = false;
 
@@ -145,7 +153,11 @@ class OfflineGameProvider extends ChangeNotifier {
       _setLoadState(OfflineLoadState.ready);
       return true;
     } catch (e) {
-      _setLoadState(OfflineLoadState.error, error: 'Could not resume.');
+      _setLoadState(
+        OfflineLoadState.error,
+        error: 'Could not resume.',
+        kind: OfflineErrorKind.resumeFailed,
+      );
       return false;
     }
   }
@@ -299,7 +311,11 @@ class OfflineGameProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _lanError = 'Could not connect: $e';
-      _setLoadState(OfflineLoadState.error, error: _lanError!);
+      _setLoadState(
+        OfflineLoadState.error,
+        error: _lanError!,
+        kind: OfflineErrorKind.connectionFailed,
+      );
       return false;
     }
   }
@@ -534,11 +550,13 @@ class OfflineGameProvider extends ChangeNotifier {
           _setLoadState(
             OfflineLoadState.error,
             error: 'The host left the game.',
+            kind: OfflineErrorKind.hostLeft,
           );
         } else {
           _setLoadState(
             OfflineLoadState.error,
             error: 'You were removed from the room by the host.',
+            kind: OfflineErrorKind.removedByHost,
           );
         }
 
@@ -856,9 +874,14 @@ class OfflineGameProvider extends ChangeNotifier {
     });
   }
 
-  void _setLoadState(OfflineLoadState s, {String? error}) {
+  void _setLoadState(
+    OfflineLoadState s, {
+    String? error,
+    OfflineErrorKind kind = OfflineErrorKind.other,
+  }) {
     _loadState = s;
     _error = error;
+    _errorKind = kind;
     _scheduleNotify();
   }
 
@@ -875,6 +898,7 @@ class OfflineGameProvider extends ChangeNotifier {
     _state = null;
     _loadState = OfflineLoadState.idle;
     _error = null;
+    _errorKind = OfflineErrorKind.other;
     _isLanHost = false;
     _discoveredRooms = [];
     _lanPeers = [];

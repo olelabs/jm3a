@@ -3378,5 +3378,103 @@
   "accessFeatEliteThemesAvatars": "Exclusive Jma3a Elite themes and avatars",
   "accessFeatEliteRevealSpectators": "See who hidden spectators are in rooms you moderate",
   "accessFeatEliteAwayStatus": "Other players see when you briefly step away during a game",
-  "accessFeatEliteCreator": "Meets the access requirement to apply for Verified Creator status"
+  "accessFeatEliteCreator": "Meets the access requirement to apply for Verified Creator status",
+  "roomsOfflineGames": "Offline games",
+  "offlineLocalPlayBadge": "Local play",
+  "offlinePassAndPlay": "Pass & Play",
+  "offlinePassAndPlaySubtitle": "One device. Players take turns.",
+  "offlineLanSubtitle": "Same Wi-Fi or hotspot. Each player on their own device.",
+  "offlinePacksAvailable": "{count, plural, one{1 pack available offline} other{{count} packs available offline}}",
+  "@offlinePacksAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offlineNoPacksGuest": "No packs downloaded. Sign in and download packs first.",
+  "offlineNoPacksSignedIn": "No packs downloaded yet. Download packs from the Packs tab to play offline.",
+  "offlineDownloadPacksFirst": "Download packs first to play offline.",
+  "offlineCouldNotResume": "Could not resume the game.",
+  "offlineStartSolo": "Start solo",
+  "offlineStartGameCount": "Start game ({count})",
+  "@offlineStartGameCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offlineConnectionFailed": "Connection failed",
+  "offlineHostDidNotRespond": "The host did not respond. Try again.",
+  "offlineConnectionError": "Connection error: {error}",
+  "@offlineConnectionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineLeaveGameTitle": "Leave game?",
+  "offlineLeaveGameBody": "Your progress will be saved.",
+  "offlineYourTurn": "Your turn!",
+  "offlineNamesTurn": "{name}'s turn",
+  "@offlineNamesTurn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineYourAnswer": "Your answer",
+  "offlineWhatDidYouDo": "What did you do?",
+  "offlineTypeYourAnswer": "Type your answer…",
+  "offlineNoCaption": "(no caption)",
+  "offlineChatHint": "Chat…",
+  "offlineTypeMessage": "Type a message…",
+  "offlineNameAlreadyAdded": "\"{name}\" is already added",
+  "@offlineNameAlreadyAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineAddAtLeastTwoPlayers": "Add at least 2 players",
+  "offlineEnterYourName": "Enter your name",
+  "offlineHostDefaultName": "Host",
+  "offlineHostLanRoom": "Host LAN room",
+  "offlinePassAndPlaySetup": "Pass & Play setup",
+  "offlinePlayersOfMax": "Players ({count}/{max})",
+  "@offlinePlayersOfMax": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "offlinePlayerName": "Player name",
+  "offlineSetName": "Set",
+  "offlineAddPlayer": "Add",
+  "offlineCreateLanRoom": "Create LAN room",
+  "offlineYouSuffix": "(you)",
+  "offlineHostLeftGame": "The host left the game.",
+  "offlineRemovedByHost": "The host removed you from the room.",
+  "avatarCollectionTitle": "Avatar collection",
+  "avatarCollectionHint": "Pick a ready-made portrait",
+  "avatarCollectionMen": "Men",
+  "avatarCollectionWomen": "Women",
+  "avatarCollectionConfirm": "Use this avatar",
+  "avatarCollectionCurrent": "Current",
+  "avatarCollectionItemLabel": "Avatar {number}",
+  "@avatarCollectionItemLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  }
 }

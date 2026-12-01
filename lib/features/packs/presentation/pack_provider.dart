@@ -164,6 +164,14 @@ class PackProvider extends BaseProvider {
 
   bool isOwned(PackEntity pack) => pack.isFree || hasActivePurchase(pack.id);
 
+  /// The packs of [packs] the CURRENT VIEWER may see on any profile (their
+  /// own, another user's, Jma3a Official): exactly [isOwned] — free, or an
+  /// active entitlement of the viewer. Never the profile owner's purchases,
+  /// ownership or creator status. Defensive second layer: PackRepository's
+  /// profile queries already apply the same rule server-side.
+  List<PackEntity> visibleToViewer(Iterable<PackEntity> packs) =>
+      packs.where(isOwned).toList();
+
   PackPurchase? purchaseFor(String packId) => _purchaseRecords
       .cast<PackPurchase?>()
       .firstWhere((r) => r?.packId == packId, orElse: () => null);
@@ -440,8 +448,13 @@ class PackProvider extends BaseProvider {
   }, setLoading: false);
 
   Future<void> _loadPurchased(String userId) => runAsync(() async {
-    _purchasedPacks = await _repo.getMyPurchasedPacks(userId);
-    _purchaseRecords = await _repo.getMyPurchaseRecords(userId);
+    final purchased = await _repo.getMyPurchasedPacks(userId);
+    final records = await _repo.getMyPurchaseRecords(userId);
+    // A slow response for a previous session (logout, then another login
+    // before it resolved) must never become the new viewer's entitlements.
+    if (currentUserId != userId) return;
+    _purchasedPacks = purchased;
+    _purchaseRecords = records;
     await _hydrateDownloadStates(_purchasedPacks.map((p) => p.id).toList());
   }, setLoading: false);
 

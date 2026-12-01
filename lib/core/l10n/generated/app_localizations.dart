@@ -11055,6 +11055,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Meets the access requirement to apply for Verified Creator status'**
   String get accessFeatEliteCreator;
+
+  /// No description provided for @roomsOfflineGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline games'**
+  String get roomsOfflineGames;
+
+  /// No description provided for @offlineLocalPlayBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Local play'**
+  String get offlineLocalPlayBadge;
+
+  /// No description provided for @offlinePassAndPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass & Play'**
+  String get offlinePassAndPlay;
+
+  /// No description provided for @offlinePassAndPlaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One device. Players take turns.'**
+  String get offlinePassAndPlaySubtitle;
+
+  /// No description provided for @offlineLanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Same Wi-Fi or hotspot. Each player on their own device.'**
+  String get offlineLanSubtitle;
+
+  /// No description provided for @offlinePacksAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 pack available offline} other{{count} packs available offline}}'**
+  String offlinePacksAvailable(int count);
+
+  /// No description provided for @offlineNoPacksGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'No packs downloaded. Sign in and download packs first.'**
+  String get offlineNoPacksGuest;
+
+  /// No description provided for @offlineNoPacksSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'No packs downloaded yet. Download packs from the Packs tab to play offline.'**
+  String get offlineNoPacksSignedIn;
+
+  /// No description provided for @offlineDownloadPacksFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Download packs first to play offline.'**
+  String get offlineDownloadPacksFirst;
+
+  /// No description provided for @offlineCouldNotResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not resume the game.'**
+  String get offlineCouldNotResume;
+
+  /// No description provided for @offlineStartSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Start solo'**
+  String get offlineStartSolo;
+
+  /// No description provided for @offlineStartGameCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Start game ({count})'**
+  String offlineStartGameCount(int count);
+
+  /// No description provided for @offlineConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed'**
+  String get offlineConnectionFailed;
+
+  /// No description provided for @offlineHostDidNotRespond.
+  ///
+  /// In en, this message translates to:
+  /// **'The host did not respond. Try again.'**
+  String get offlineHostDidNotRespond;
+
+  /// No description provided for @offlineConnectionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection error: {error}'**
+  String offlineConnectionError(String error);
+
+  /// No description provided for @offlineLeaveGameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave game?'**
+  String get offlineLeaveGameTitle;
+
+  /// No description provided for @offlineLeaveGameBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress will be saved.'**
+  String get offlineLeaveGameBody;
+
+  /// No description provided for @offlineYourTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your turn!'**
+  String get offlineYourTurn;
+
+  /// No description provided for @offlineNamesTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s turn'**
+  String offlineNamesTurn(String name);
+
+  /// No description provided for @offlineYourAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer'**
+  String get offlineYourAnswer;
+
+  /// No description provided for @offlineWhatDidYouDo.
+  ///
+  /// In en, this message translates to:
+  /// **'What did you do?'**
+  String get offlineWhatDidYouDo;
+
+  /// No description provided for @offlineTypeYourAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your answer…'**
+  String get offlineTypeYourAnswer;
+
+  /// No description provided for @offlineNoCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'(no caption)'**
+  String get offlineNoCaption;
+
+  /// No description provided for @offlineChatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat…'**
+  String get offlineChatHint;
+
+  /// No description provided for @offlineTypeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message…'**
+  String get offlineTypeMessage;
+
+  /// No description provided for @offlineNameAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" is already added'**
+  String offlineNameAlreadyAdded(String name);
+
+  /// No description provided for @offlineAddAtLeastTwoPlayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least 2 players'**
+  String get offlineAddAtLeastTwoPlayers;
+
+  /// No description provided for @offlineEnterYourName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your name'**
+  String get offlineEnterYourName;
+
+  /// No description provided for @offlineHostDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get offlineHostDefaultName;
+
+  /// No description provided for @offlineHostLanRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Host LAN room'**
+  String get offlineHostLanRoom;
+
+  /// No description provided for @offlinePassAndPlaySetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass & Play setup'**
+  String get offlinePassAndPlaySetup;
+
+  /// No description provided for @offlinePlayersOfMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Players ({count}/{max})'**
+  String offlinePlayersOfMax(int count, int max);
+
+  /// No description provided for @offlinePlayerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Player name'**
+  String get offlinePlayerName;
+
+  /// No description provided for @offlineSetName.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get offlineSetName;
+
+  /// No description provided for @offlineAddPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get offlineAddPlayer;
+
+  /// No description provided for @offlineCreateLanRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Create LAN room'**
+  String get offlineCreateLanRoom;
+
+  /// No description provided for @offlineYouSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'(you)'**
+  String get offlineYouSuffix;
+
+  /// No description provided for @offlineHostLeftGame.
+  ///
+  /// In en, this message translates to:
+  /// **'The host left the game.'**
+  String get offlineHostLeftGame;
+
+  /// No description provided for @offlineRemovedByHost.
+  ///
+  /// In en, this message translates to:
+  /// **'The host removed you from the room.'**
+  String get offlineRemovedByHost;
+
+  /// No description provided for @avatarCollectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar collection'**
+  String get avatarCollectionTitle;
+
+  /// No description provided for @avatarCollectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a ready-made portrait'**
+  String get avatarCollectionHint;
+
+  /// No description provided for @avatarCollectionMen.
+  ///
+  /// In en, this message translates to:
+  /// **'Men'**
+  String get avatarCollectionMen;
+
+  /// No description provided for @avatarCollectionWomen.
+  ///
+  /// In en, this message translates to:
+  /// **'Women'**
+  String get avatarCollectionWomen;
+
+  /// No description provided for @avatarCollectionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this avatar'**
+  String get avatarCollectionConfirm;
+
+  /// No description provided for @avatarCollectionCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get avatarCollectionCurrent;
+
+  /// No description provided for @avatarCollectionItemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar {number}'**
+  String avatarCollectionItemLabel(int number);
 }
 
 class _AppLocalizationsDelegate

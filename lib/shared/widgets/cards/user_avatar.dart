@@ -3,7 +3,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/j_theme_extension.dart';
+import '../../../features/avatar/data/avatar_collection.dart';
 import '../../../features/avatar/presentation/avatar_creator_screen.dart';
+import '../../../features/avatar/presentation/collection_avatar_image.dart';
 
 class UserAvatar extends StatelessWidget {
   const UserAvatar({
@@ -60,8 +62,18 @@ class UserAvatar extends StatelessWidget {
   /// this widget just renders whatever it's told.
   final bool isBackgroundedAway;
 
+  /// A bundled collection avatar (avatar_config = {"preset": id}) — same
+  /// premium gate as a builder avatar. Reaction expressions don't apply to
+  /// it: a reaction shows the chosen portrait itself.
+  String? get _presetId =>
+      isPremium ? AvatarCollection.presetIdFrom(avatarConfig) : null;
+
   String? get _resolvedUrl {
-    if (isPremium && avatarConfig != null && avatarConfig!.isNotEmpty) {
+    if (_presetId != null) return null;
+    if (isPremium &&
+        avatarConfig != null &&
+        avatarConfig!.isNotEmpty &&
+        !AvatarCollection.isPresetConfig(avatarConfig)) {
       final cfg = AvatarConfig.fromMap(avatarConfig!);
       return avatarReactionKey != null
           ? cfg.reactionUrl(avatarReactionKey!)
@@ -96,6 +108,15 @@ class UserAvatar extends StatelessWidget {
             child: ClipOval(
               child: isOfficial
                   ? _OfficialLogoAvatar(size: size)
+                  : _presetId != null
+                  ? CollectionAvatarImage(
+                      presetId: _presetId!,
+                      size: size,
+                      fallback: _InitialsAvatar(
+                        displayName: displayName,
+                        size: size,
+                      ),
+                    )
                   : url != null && url.contains('avataaars.io')
                   ? SvgPicture.network(
                       url,

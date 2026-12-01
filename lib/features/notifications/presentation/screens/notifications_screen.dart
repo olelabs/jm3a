@@ -454,6 +454,12 @@ class NotificationTile extends StatelessWidget {
 //    calls (pack access now arrives as pack_granted).
 //  • achievement — no producer exists anywhere (no SQL trigger, RPC or
 //    jma3a-api code path emits it), so a toggle would control nothing.
+//  • packExpired ("Pack Access Ended") and subscriptionExpired ("Access
+//    Level Ended") — removed from settings by product decision. Both still
+//    have live senders (jma3a-api subscriptionExpiryJob /
+//    _trg_notify_subscription_expired); delivery and any saved preference
+//    are untouched. Their labels stay because _notificationTypeLabel is an
+//    exhaustive switch over every NotificationType.
 @visibleForTesting
 const Set<NotificationType> hiddenPreferenceTypes = {
   NotificationType.walletCredit,
@@ -462,6 +468,8 @@ const Set<NotificationType> hiddenPreferenceTypes = {
   NotificationType.subscriptionExpiring1d,
   NotificationType.packSale,
   NotificationType.achievement,
+  NotificationType.packExpired,
+  NotificationType.subscriptionExpired,
 };
 
 /// The notification types shown on the preferences screen, in order.

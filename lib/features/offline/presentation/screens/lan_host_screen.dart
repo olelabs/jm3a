@@ -12,6 +12,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/buttons/j_button.dart';
 import '../../../../shared/widgets/cards/j_card.dart';
 import '../../../games/engine/base_game_engine.dart';
+import '../offline_game_name.dart';
 import '../../data/offline_game_provider.dart';
 import '../../domain/offline_session.dart';
 import 'offline_play_screen.dart';
@@ -97,7 +98,11 @@ class _LanHostScreenState extends State<LanHostScreen> {
                     const Text('❌', style: TextStyle(fontSize: 48)),
                     const SizedBox(height: 12),
                     Text(
-                      game.error ?? context.l10n.offlineFailedToStart,
+                      offlineErrorMessage(
+                        context,
+                        game.errorKind,
+                        fallback: context.l10n.offlineFailedToStart,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
@@ -153,7 +158,7 @@ class _LanHostScreenState extends State<LanHostScreen> {
                               ),
                             ),
                             Text(
-                              context.l10n.offlineGameTypeAndPack(widget.gameType.displayName, widget.pack.name),
+                              context.l10n.offlineGameTypeAndPack(offlineGameName(context, widget.gameType), widget.pack.name),
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 13,
@@ -238,8 +243,8 @@ class _LanHostScreenState extends State<LanHostScreen> {
 
                 JButton(
                   label: joinedPlayers.isEmpty
-                      ? 'Start Solo'
-                      : 'Start Game (\${sessionPlayers.length})',
+                      ? context.l10n.offlineStartSolo
+                      : context.l10n.offlineStartGameCount(sessionPlayers.length),
                   onPressed:
                       (game.loadState == OfflineLoadState.ready ||
                           game.loadState == OfflineLoadState.lobby)
@@ -399,7 +404,9 @@ class _LanJoinScreenState extends State<LanJoinScreen> {
 
     if (!ok) {
       setState(() => _isConnecting = false);
-      context.showErrorSnackBar(provider.lanError ?? 'Connection failed');
+      // provider.lanError carries the technical detail (English, for logs);
+      // the user sees the localized message.
+      context.showErrorSnackBar(context.l10n.offlineConnectionFailed);
       return;
     }
 
@@ -431,14 +438,14 @@ class _LanJoinScreenState extends State<LanJoinScreen> {
     } on TimeoutException {
       if (mounted) {
         setState(() => _isConnecting = false);
-        context.showErrorSnackBar('Host did not respond. Try again.');
+        context.showErrorSnackBar(context.l10n.offlineHostDidNotRespond);
       }
       provider.removeListener(listener);
       return;
     } catch (e) {
       if (mounted) {
         setState(() => _isConnecting = false);
-        context.showErrorSnackBar('Connection error: $e');
+        context.showErrorSnackBar(context.l10n.offlineConnectionError('$e'));
       }
       provider.removeListener(listener);
       return;
@@ -572,7 +579,7 @@ class _LanJoinScreenState extends State<LanJoinScreen> {
                                       ),
                                       Text(
                                         context.l10n.offlineRoomMeta(
-                                          room.gameType.displayName,
+                                          offlineGameName(context, room.gameType),
                                           room.packName,
                                           room.playerCount,
                                           room.maxPlayers,

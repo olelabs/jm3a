@@ -10,6 +10,9 @@ import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/buttons/j_button.dart';
 import '../../../../shared/widgets/mouj_tech_brand.dart';
+import '../widgets/experimental/gathering/login_gathering_header.dart';
+import '../widgets/experimental/login_desert_scene.dart';
+import '../widgets/experimental/login_scene_flag.dart';
 
 /// The normal login screen: identifier + password is the primary way
 /// every account (new or existing) signs in. OTP only ever appears from
@@ -44,16 +47,33 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _legacyNoPassword = false;
   late bool _showExistingAccountBanner = widget.prefillIdentifier != null;
 
+  // EXPERIMENTAL login scene v2: the scene's camera moves in on the cards
+  // while either field has focus. Purely visual; no effect on the form.
+  final _identifierFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  bool _fieldFocused = false;
+
+  void _onFieldFocusChanged() {
+    final focused = _identifierFocus.hasFocus || _passwordFocus.hasFocus;
+    if (focused != _fieldFocused && mounted) {
+      setState(() => _fieldFocused = focused);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.prefillIdentifier != null) {
       _identifierCtrl.text = widget.prefillIdentifier!;
     }
+    _identifierFocus.addListener(_onFieldFocusChanged);
+    _passwordFocus.addListener(_onFieldFocusChanged);
   }
 
   @override
   void dispose() {
+    _identifierFocus.dispose();
+    _passwordFocus.dispose();
     _identifierCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
@@ -101,9 +121,13 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = context.theme;
+    final sceneV2 = kLoginSceneVariant == LoginSceneVariant.gatheringV2;
 
     return Scaffold(
       body: SafeArea(
+        // Scene v2 paints behind the status bar and handles that inset
+        // itself; every other variant keeps the original SafeArea.
+        top: !sceneV2,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Form(
@@ -111,14 +135,33 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 48),
+                // EXPERIMENTAL login scene v2 (login_scene_flag.dart):
+                // painted gathering + brand + language/theme switches.
+                if (sceneV2)
+                  LoginGatheringHeader(
+                    focused: _fieldFocused,
+                    // An inline banner needs the room: fold the scene away.
+                    collapsed: _legacyNoPassword || _showExistingAccountBanner,
+                  ).animate()
+                      .fadeIn(duration: 600.ms)
+                else ...[
+                  const SizedBox(height: 48),
 
-                _BrandHeader()
-                    .animate()
-                    .fadeIn(duration: 500.ms)
-                    .slideY(begin: -0.15, end: 0),
+                  _BrandHeader()
+                      .animate()
+                      .fadeIn(duration: 500.ms)
+                      .slideY(begin: -0.15, end: 0),
 
-                const SizedBox(height: 40),
+                  // EXPERIMENTAL login scene v1 (login_desert_scene.dart).
+                  // With no scene this is the original 40 px gap.
+                  if (kLoginSceneVariant == LoginSceneVariant.desertBannerV1 &&
+                      kLoginDesertSceneEnabled)
+                    const LoginDesertScene()
+                        .animate(delay: 60.ms)
+                        .fadeIn(duration: 600.ms)
+                  else
+                    const SizedBox(height: 40),
+                ],
 
                 Text(
                   l10n.authWelcomeBack,
@@ -148,6 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 TextFormField(
                   controller: _identifierCtrl,
+                  focusNode: _identifierFocus,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   autocorrect: false,
@@ -174,6 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 TextFormField(
                   controller: _passwordCtrl,
+                  focusNode: _passwordFocus,
                   obscureText: _obscurePassword,
                   textInputAction: TextInputAction.done,
                   autofillHints: const [AutofillHints.password],

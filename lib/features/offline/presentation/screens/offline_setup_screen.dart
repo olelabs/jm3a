@@ -9,6 +9,7 @@ import '../../../games/engine/base_game_engine.dart';
 import '../../data/offline_game_provider.dart';
 import '../../data/offline_repository.dart';
 import '../../domain/offline_session.dart';
+import '../offline_game_name.dart';
 import 'offline_play_screen.dart';
 import 'lan_host_screen.dart';
 
@@ -73,7 +74,7 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
     final name = _playerCtrl.text.trim();
     if (name.isEmpty || _players.length >= 12) return;
     if (_players.any((p) => p.toLowerCase() == name.toLowerCase())) {
-      context.showErrorSnackBar('Name "$name" already added');
+      context.showErrorSnackBar(context.l10n.offlineNameAlreadyAdded(name));
       return;
     }
     setState(() {
@@ -85,11 +86,11 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
   Future<void> _start() async {
     if (_selectedPack == null) return;
     if (_players.length < 2 && widget.mode == OfflineMode.passAndPlay) {
-      context.showErrorSnackBar('Add at least 2 players');
+      context.showErrorSnackBar(context.l10n.offlineAddAtLeastTwoPlayers);
       return;
     }
     if (widget.mode == OfflineMode.lan && _players.isEmpty) {
-      context.showErrorSnackBar('Enter your name');
+      context.showErrorSnackBar(context.l10n.offlineEnterYourName);
       return;
     }
 
@@ -132,7 +133,9 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
           builder: (_) => ChangeNotifierProvider.value(
             value: provider,
             child: LanHostScreen(
-              hostName: _players.isNotEmpty ? _players.first : 'Host',
+              hostName: _players.isNotEmpty
+                  ? _players.first
+                  : context.l10n.offlineHostDefaultName,
               config: config,
               gameType: _gameType,
               pack: _selectedPack!,
@@ -153,7 +156,11 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isLan ? 'Host LAN Room' : 'Pass & Play Setup'),
+        title: Text(
+          isLan
+              ? context.l10n.offlineHostLanRoom
+              : context.l10n.offlinePassAndPlaySetup,
+        ),
       ),
       body: Consumer<OfflineGameProvider>(
         builder: (ctx, provider, _) {
@@ -214,13 +221,13 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                   child: Row(
                     children: [
                       for (final lang in [
-                        ('all', '🌐 All'),
+                        ('all', '🌐 ${context.l10n.gameNameAll}'),
                         ('en', '🇬🇧 EN'),
                         ('ar', '🇸🇦 AR'),
                         ('fr', '🇫🇷 FR'),
                       ])
                         Padding(
-                          padding: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsetsDirectional.only(end: 8),
                           child: ChoiceChip(
                             label: Text(lang.$2),
                             selected: _langFilter == lang.$1,
@@ -289,7 +296,9 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
 
                 // Players
                 Text(
-                  isLan ? 'Your name' : 'Players (${_players.length}/12)',
+                  isLan
+                      ? context.l10n.offlineYourName
+                      : context.l10n.offlinePlayersOfMax(_players.length, 12),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -304,7 +313,9 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _addPlayer(),
                         decoration: InputDecoration(
-                          hintText: isLan ? 'Your name' : 'Player name',
+                          hintText: isLan
+                              ? context.l10n.offlineYourName
+                              : context.l10n.offlinePlayerName,
                           prefixIcon: const Icon(Icons.person_outline_rounded),
                         ),
                       ),
@@ -315,7 +326,11 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                       width: 80,
                       child: FilledButton(
                         onPressed: _addPlayer,
-                        child: Text(isLan ? 'Set' : 'Add'),
+                        child: Text(
+                          isLan
+                              ? context.l10n.offlineSetName
+                              : context.l10n.offlineAddPlayer,
+                        ),
                       ),
                     ),
                   ],
@@ -352,7 +367,9 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                 SizedBox(
                   width: double.maxFinite,
                   child: JButton(
-                    label: isLan ? 'Create LAN Room' : 'Start Game',
+                    label: isLan
+                        ? context.l10n.offlineCreateLanRoom
+                        : context.l10n.lobbyStartGame,
                     onPressed: canStart ? _start : null,
                     icon: isLan
                         ? Icons.wifi_tethering_rounded
@@ -512,7 +529,7 @@ class _NoPacksNotice extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              context.l10n.offlineNoPacksDownloaded(gameType.displayName),
+              context.l10n.offlineNoPacksDownloaded(offlineGameName(context, gameType)),
               style: const TextStyle(fontSize: 13),
             ),
           ),
@@ -612,7 +629,7 @@ class _GameSettings extends StatelessWidget {
                 min: 15,
                 max: 120,
                 divisions: 21,
-                label: '${timerSecs}s',
+                label: context.l10n.offlineTimerSeconds(timerSecs),
                 onChanged: (v) => onTimerSecsChanged(v.round()),
               ),
             ],

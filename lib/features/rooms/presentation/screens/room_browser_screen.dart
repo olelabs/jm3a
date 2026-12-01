@@ -436,6 +436,13 @@ class _RoomBrowserScreenState extends State<RoomBrowserScreen>
                     tooltip: context.l10n.settingsNotifications,
                   ),
                 ),
+                // Offline / local games (Pass & Play, LAN) — reachable while
+                // connected too; they never need the internet.
+                IconButton(
+                  onPressed: () => AppRouter.router.push(RouteNames.offline),
+                  icon: const Icon(Icons.phonelink_rounded),
+                  tooltip: l10n.roomsOfflineGames,
+                ),
                 if (isPremium)
                   IconButton(
                     onPressed: () => Navigator.push(

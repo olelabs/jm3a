@@ -20,6 +20,8 @@ import '../../../games/truth_or_dare/domain/tod_models.dart';
 import '../../../games/truth_or_dare/truth_or_dare_engine.dart';
 import '../../data/offline_game_provider.dart';
 import '../../domain/offline_session.dart';
+import '../offline_card_suit.dart';
+import '../offline_game_name.dart';
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 const _kNavy = Color(0xFF0D1B2A);
@@ -49,9 +51,9 @@ class OfflinePlayScreen extends StatelessWidget {
           onWillPop: () async {
             final ok = await showConfirmDialog(
               context: ctx,
-              title: 'Leave game?',
-              message: 'Your progress will be saved.',
-              confirmLabel: 'Leave',
+              title: context.l10n.offlineLeaveGameTitle,
+              message: context.l10n.offlineLeaveGameBody,
+              confirmLabel: context.l10n.leave,
             );
             return ok == true;
           },
@@ -95,7 +97,7 @@ class _WaitingScreen extends StatelessWidget {
             if (session != null) ...[
               const SizedBox(height: 8),
               Text(
-                context.l10n.offlineGameTypeAndPack(session.gameType.displayName, session.packName),
+                context.l10n.offlineGameTypeAndPack(offlineGameName(context, session.gameType), session.packName),
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.55),
                   fontSize: 14,
@@ -124,7 +126,11 @@ class _ErrorScreen extends StatelessWidget {
             const Text('❌', style: TextStyle(fontSize: 56)),
             const SizedBox(height: 16),
             Text(
-              game.error ?? context.l10n.error,
+              offlineErrorMessage(
+                context,
+                game.errorKind,
+                fallback: context.l10n.error,
+              ),
               style: const TextStyle(color: Colors.white, fontSize: 16),
               textAlign: TextAlign.center,
             ),
@@ -157,7 +163,9 @@ class _GameAppBar extends StatelessWidget implements PreferredSizeWidget {
     title: Row(
       children: [
         Text(
-          game.session?.gameType.displayName ?? 'Game',
+          game.session != null
+              ? offlineGameName(context, game.session!.gameType)
+              : context.l10n.defaultGameName,
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
         ),
         const SizedBox(width: 8),
@@ -383,7 +391,7 @@ class _PlayerTurnStrip extends StatelessWidget {
                       ),
                   const SizedBox(height: 2),
                   Text(
-                    isMe ? '(you)' : p.name.split(' ').first,
+                    isMe ? context.l10n.offlineYouSuffix : p.name.split(' ').first,
                     style: TextStyle(
                       color: isCurrent ? _kYellow : Colors.white38,
                       fontSize: 9,
@@ -493,7 +501,9 @@ class _TodChoicePhase extends StatelessWidget {
             borderRadius: BorderRadius.circular(30),
           ),
           child: Text(
-            isMyTurn ? '🎯 Your turn!' : '🎯 $name\'s turn',
+            isMyTurn
+                ? '🎯 ${context.l10n.offlineYourTurn}'
+                : '🎯 ${context.l10n.offlineNamesTurn(name)}',
             style: TextStyle(
               color: isMyTurn ? _kYellow : Colors.white70,
               fontWeight: FontWeight.w700,
@@ -680,7 +690,10 @@ class _TodCardPhaseState extends State<_TodCardPhase> {
               content: card.content,
               color: cardColor,
               coverUrl: coverUrl,
-              badge: isTruth ? '🤔  TRUTH' : '🔥  DARE',
+              badge: isTruth
+                  ? '🤔  ${context.l10n.offlineTruthLabel}'
+                  : '🔥  ${context.l10n.offlineDareLabel}',
+              suit: isTruth ? OfflineCardSuit.truth : OfflineCardSuit.dare,
               isSpicy: isSpicy,
               playerInitial: widget.name[0].toUpperCase(),
             ),
@@ -793,7 +806,9 @@ class _TodCardPhaseState extends State<_TodCardPhase> {
               ),
               const SizedBox(height: 16),
               Text(
-                isTruth ? '🤔 Your answer' : '🔥 What did you do?',
+                isTruth
+                    ? '🤔 ${context.l10n.offlineYourAnswer}'
+                    : '🔥 ${context.l10n.offlineWhatDidYouDo}',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -807,7 +822,9 @@ class _TodCardPhaseState extends State<_TodCardPhase> {
                 maxLength: 300,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  hintText: isTruth ? 'Type your answer…' : 'What did you do?',
+                  hintText: isTruth
+                      ? context.l10n.offlineTypeYourAnswer
+                      : context.l10n.offlineWhatDidYouDo,
                   hintStyle: const TextStyle(color: Colors.white38),
                   filled: true,
                   fillColor: Colors.white.withOpacity(0.08),
@@ -1258,6 +1275,7 @@ class _NhieView extends StatelessWidget {
               content: s.currentCard?.content ?? '…',
               color: _kTeal,
               badge: context.l10n.offlineNeverHaveIEverBadge,
+              suit: OfflineCardSuit.neverHaveIEver,
               coverUrl: game.session?.packCoverUrl,
               emoji: '🍹',
             ),
@@ -1325,7 +1343,7 @@ class _NhieView extends StatelessWidget {
                 Expanded(
                   child: _NhieVoteButton(
                     emoji: '🙋',
-                    label: 'I HAVE',
+                    label: context.l10n.nhieIHave,
                     color: _kTeal,
                     onTap: () => _doAction(
                       game,
@@ -1340,7 +1358,7 @@ class _NhieView extends StatelessWidget {
                 Expanded(
                   child: _NhieVoteButton(
                     emoji: '🙅',
-                    label: 'NEVER',
+                    label: context.l10n.nhieNever,
                     color: _kCoral,
                     onTap: () => _doAction(
                       game,
@@ -1793,7 +1811,7 @@ class _MemeViewState extends State<_MemeView> {
                         leading: _stickerImg(_subs[i]['sticker']!, height: 48),
                         title: Text(
                           _subs[i]['caption']!.isEmpty
-                              ? '(no caption)'
+                              ? context.l10n.offlineNoCaption
                               : _subs[i]['caption']!,
                         ),
                         onTap: () => setState(() {
@@ -1865,6 +1883,7 @@ class _MemeViewState extends State<_MemeView> {
               content: prompt,
               color: _kPurple,
               badge: context.l10n.offlineMemeBadge,
+              suit: OfflineCardSuit.meme,
               coverUrl: widget.game.session?.packCoverUrl,
             ),
           ),
@@ -2611,6 +2630,7 @@ class _GameCard extends StatelessWidget {
     required this.content,
     required this.color,
     required this.badge,
+    required this.suit,
     this.coverUrl,
     this.isSpicy = false,
     this.playerInitial,
@@ -2620,6 +2640,10 @@ class _GameCard extends StatelessWidget {
   final String content;
   final Color color;
   final String badge;
+
+  /// Stable identifier for the corner glyph — never derived from [badge],
+  /// which is translated.
+  final OfflineCardSuit suit;
   final String? coverUrl;
   final bool isSpicy;
   final String? playerInitial;
@@ -2717,7 +2741,7 @@ class _GameCard extends StatelessWidget {
                           if (isSpicy) ...[
                             const SizedBox(width: 6),
                             _Pill(
-                              '🌶 SPICY',
+                              context.l10n.todSpicyBadge,
                               background: Colors.red.withOpacity(0.35),
                             ),
                           ],
@@ -2810,7 +2834,7 @@ class _GameCard extends StatelessWidget {
                   child: Opacity(
                     opacity: 0.18,
                     child: Text(
-                      _suitFor(badge),
+                      suit.glyph,
                       style: const TextStyle(fontSize: 18, color: Colors.white),
                     ),
                   ),
@@ -2823,7 +2847,7 @@ class _GameCard extends StatelessWidget {
                     child: RotatedBox(
                       quarterTurns: 2,
                       child: Text(
-                        _suitFor(badge),
+                        suit.glyph,
                         style: const TextStyle(
                           fontSize: 18,
                           color: Colors.white,
@@ -2843,14 +2867,6 @@ class _GameCard extends StatelessWidget {
         );
       },
     );
-  }
-
-  static String _suitFor(String badge) {
-    if (badge.contains('TRUTH')) return '🤔';
-    if (badge.contains('DARE')) return '🔥';
-    if (badge.contains('NEVER')) return '🍹';
-    if (badge.contains('MEME')) return '😂';
-    return '🎲';
   }
 }
 
@@ -3473,7 +3489,9 @@ class _LanLobbyScreenState extends State<_LanLobbyScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              session?.gameType.displayName ?? 'Lobby',
+              session != null
+                  ? offlineGameName(context, session.gameType)
+                  : context.l10n.lobbyTitle,
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             Text(
@@ -3701,7 +3719,7 @@ class _LanLobbyScreenState extends State<_LanLobbyScreen> {
                     controller: _chatCtrl,
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      hintText: 'Chat…',
+                      hintText: context.l10n.offlineChatHint,
                       hintStyle: const TextStyle(color: Colors.white38),
                       filled: true,
                       fillColor: Colors.white.withOpacity(0.07),
@@ -3928,7 +3946,7 @@ class _ChatSheetState extends State<_ChatSheet> {
                     controller: _ctrl,
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      hintText: 'Type a message…',
+                      hintText: context.l10n.offlineTypeMessage,
                       hintStyle: const TextStyle(color: Colors.white38),
                       filled: true,
                       fillColor: Colors.white.withOpacity(0.07),

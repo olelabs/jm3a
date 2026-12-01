@@ -6242,4 +6242,170 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get accessFeatEliteCreator =>
       'يستوفي شرط الوصول للتقدم بطلب حالة المنشئ الموثق';
+
+  @override
+  String get roomsOfflineGames => 'ألعاب دون اتصال';
+
+  @override
+  String get offlineLocalPlayBadge => 'لعب محلي';
+
+  @override
+  String get offlinePassAndPlay => 'التمرير واللعب';
+
+  @override
+  String get offlinePassAndPlaySubtitle =>
+      'جهاز واحد. يتناوب اللاعبون على الأدوار.';
+
+  @override
+  String get offlineLanSubtitle =>
+      'نفس شبكة الواي فاي أو نقطة الاتصال. كل لاعب على جهازه.';
+
+  @override
+  String offlinePacksAvailable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حزمة متاحة دون اتصال',
+      many: '$count حزمة متاحة دون اتصال',
+      few: '$count حزم متاحة دون اتصال',
+      two: 'حزمتان متاحتان دون اتصال',
+      one: 'حزمة واحدة متاحة دون اتصال',
+      zero: 'لا توجد حزم متاحة دون اتصال',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get offlineNoPacksGuest =>
+      'لا توجد حزم منزّلة. سجّل الدخول ونزّل الحزم أولاً.';
+
+  @override
+  String get offlineNoPacksSignedIn =>
+      'لم يتم تنزيل أي حزم بعد. نزّل الحزم من تبويب الباقات للعب دون اتصال.';
+
+  @override
+  String get offlineDownloadPacksFirst => 'نزّل الحزم أولاً للعب دون اتصال.';
+
+  @override
+  String get offlineCouldNotResume => 'تعذّر استئناف اللعبة.';
+
+  @override
+  String get offlineStartSolo => 'ابدأ منفرداً';
+
+  @override
+  String offlineStartGameCount(int count) {
+    return 'ابدأ اللعبة ($count)';
+  }
+
+  @override
+  String get offlineConnectionFailed => 'فشل الاتصال';
+
+  @override
+  String get offlineHostDidNotRespond => 'لم يستجب المضيف. حاول مرة أخرى.';
+
+  @override
+  String offlineConnectionError(String error) {
+    return 'خطأ في الاتصال: $error';
+  }
+
+  @override
+  String get offlineLeaveGameTitle => 'مغادرة اللعبة؟';
+
+  @override
+  String get offlineLeaveGameBody => 'سيتم حفظ تقدّمك.';
+
+  @override
+  String get offlineYourTurn => 'دورك!';
+
+  @override
+  String offlineNamesTurn(String name) {
+    return 'دور $name';
+  }
+
+  @override
+  String get offlineYourAnswer => 'إجابتك';
+
+  @override
+  String get offlineWhatDidYouDo => 'ماذا فعلت؟';
+
+  @override
+  String get offlineTypeYourAnswer => 'اكتب إجابتك…';
+
+  @override
+  String get offlineNoCaption => '(بدون تعليق)';
+
+  @override
+  String get offlineChatHint => 'دردشة…';
+
+  @override
+  String get offlineTypeMessage => 'اكتب رسالة…';
+
+  @override
+  String offlineNameAlreadyAdded(String name) {
+    return '«$name» مضاف بالفعل';
+  }
+
+  @override
+  String get offlineAddAtLeastTwoPlayers => 'أضف لاعبَين على الأقل';
+
+  @override
+  String get offlineEnterYourName => 'أدخل اسمك';
+
+  @override
+  String get offlineHostDefaultName => 'المضيف';
+
+  @override
+  String get offlineHostLanRoom => 'استضافة غرفة شبكة محلية';
+
+  @override
+  String get offlinePassAndPlaySetup => 'إعداد التمرير واللعب';
+
+  @override
+  String offlinePlayersOfMax(int count, int max) {
+    return 'اللاعبون ($count/$max)';
+  }
+
+  @override
+  String get offlinePlayerName => 'اسم اللاعب';
+
+  @override
+  String get offlineSetName => 'تعيين';
+
+  @override
+  String get offlineAddPlayer => 'إضافة';
+
+  @override
+  String get offlineCreateLanRoom => 'إنشاء غرفة شبكة محلية';
+
+  @override
+  String get offlineYouSuffix => '(أنت)';
+
+  @override
+  String get offlineHostLeftGame => 'غادر المضيف اللعبة.';
+
+  @override
+  String get offlineRemovedByHost => 'أزالك المضيف من الغرفة.';
+
+  @override
+  String get avatarCollectionTitle => 'مجموعة الصور الرمزية';
+
+  @override
+  String get avatarCollectionHint => 'اختر صورة رمزية جاهزة';
+
+  @override
+  String get avatarCollectionMen => 'رجال';
+
+  @override
+  String get avatarCollectionWomen => 'نساء';
+
+  @override
+  String get avatarCollectionConfirm => 'استخدم هذه الصورة الرمزية';
+
+  @override
+  String get avatarCollectionCurrent => 'الحالية';
+
+  @override
+  String avatarCollectionItemLabel(int number) {
+    return 'الصورة الرمزية $number';
+  }
 }

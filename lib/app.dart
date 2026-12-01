@@ -5676,6 +5676,7 @@ import 'features/packs/presentation/pack_provider.dart';
 import 'features/profile/presentation/profile_provider.dart';
 import 'features/offline/data/offline_game_provider.dart';
 import 'features/offline/data/offline_repository.dart';
+import 'shared/widgets/feedback/no_internet_banner_gate.dart';
 
 // class Jma3aApp extends StatefulWidget {
 //   const Jma3aApp({super.key});
@@ -6277,17 +6278,23 @@ class _AppShellState extends State<_AppShell> {
     final updateService = context.watch<AppUpdateService>();
     _maybeShowForceUpdateDialog(updateService);
 
-    return Consumer<ConnectivityProvider>(
-      builder: (context, connectivity, _) => Stack(
+    final router = AppRouter.router;
+    return Stack(
         children: [
           widget.child,
-          if (!connectivity.isOnline)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _OfflineBanner(),
+          // Hidden on offline-play routes, which work without internet —
+          // see connectivity_banner_policy.dart.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: NoInternetBannerGate(
+              banner: const _OfflineBanner(),
+              routeChanges: router.routerDelegate,
+              currentLocation: () =>
+                  router.routerDelegate.currentConfiguration.uri.path,
             ),
+          ),
           if (updateService.showOptionalBanner)
             Positioned(
               top: 0,
@@ -6300,7 +6307,6 @@ class _AppShellState extends State<_AppShell> {
             ),
           const InAppToastOverlay(),
         ],
-      ),
     );
   }
 }

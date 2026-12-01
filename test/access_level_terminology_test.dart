@@ -150,6 +150,9 @@ void main() {
         NotificationType.achievement,
         NotificationType.subscriptionExpiring2d,
         NotificationType.subscriptionExpiring1d,
+        // Removed by product decision ("Pack Access Ended" / "Access Level Ended").
+        NotificationType.packExpired,
+        NotificationType.subscriptionExpired,
       ]) {
         expect(visiblePreferenceTypes, isNot(contains(hidden)));
       }
@@ -172,10 +175,8 @@ void main() {
         NotificationType.packRejected,
         NotificationType.packReview,
         NotificationType.packGranted,
-        NotificationType.packExpired,
         NotificationType.physicalPackStatus,
         NotificationType.subscriptionStarted,
-        NotificationType.subscriptionExpired,
         NotificationType.creatorPacksTransferred,
         NotificationType.creatorPrivilegesRemoved,
         NotificationType.creatorRecoveryApproved,

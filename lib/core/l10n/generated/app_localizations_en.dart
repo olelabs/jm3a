@@ -6239,4 +6239,166 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get accessFeatEliteCreator =>
       'Meets the access requirement to apply for Verified Creator status';
+
+  @override
+  String get roomsOfflineGames => 'Offline games';
+
+  @override
+  String get offlineLocalPlayBadge => 'Local play';
+
+  @override
+  String get offlinePassAndPlay => 'Pass & Play';
+
+  @override
+  String get offlinePassAndPlaySubtitle => 'One device. Players take turns.';
+
+  @override
+  String get offlineLanSubtitle =>
+      'Same Wi-Fi or hotspot. Each player on their own device.';
+
+  @override
+  String offlinePacksAvailable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packs available offline',
+      one: '1 pack available offline',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get offlineNoPacksGuest =>
+      'No packs downloaded. Sign in and download packs first.';
+
+  @override
+  String get offlineNoPacksSignedIn =>
+      'No packs downloaded yet. Download packs from the Packs tab to play offline.';
+
+  @override
+  String get offlineDownloadPacksFirst =>
+      'Download packs first to play offline.';
+
+  @override
+  String get offlineCouldNotResume => 'Could not resume the game.';
+
+  @override
+  String get offlineStartSolo => 'Start solo';
+
+  @override
+  String offlineStartGameCount(int count) {
+    return 'Start game ($count)';
+  }
+
+  @override
+  String get offlineConnectionFailed => 'Connection failed';
+
+  @override
+  String get offlineHostDidNotRespond => 'The host did not respond. Try again.';
+
+  @override
+  String offlineConnectionError(String error) {
+    return 'Connection error: $error';
+  }
+
+  @override
+  String get offlineLeaveGameTitle => 'Leave game?';
+
+  @override
+  String get offlineLeaveGameBody => 'Your progress will be saved.';
+
+  @override
+  String get offlineYourTurn => 'Your turn!';
+
+  @override
+  String offlineNamesTurn(String name) {
+    return '$name\'s turn';
+  }
+
+  @override
+  String get offlineYourAnswer => 'Your answer';
+
+  @override
+  String get offlineWhatDidYouDo => 'What did you do?';
+
+  @override
+  String get offlineTypeYourAnswer => 'Type your answer…';
+
+  @override
+  String get offlineNoCaption => '(no caption)';
+
+  @override
+  String get offlineChatHint => 'Chat…';
+
+  @override
+  String get offlineTypeMessage => 'Type a message…';
+
+  @override
+  String offlineNameAlreadyAdded(String name) {
+    return '\"$name\" is already added';
+  }
+
+  @override
+  String get offlineAddAtLeastTwoPlayers => 'Add at least 2 players';
+
+  @override
+  String get offlineEnterYourName => 'Enter your name';
+
+  @override
+  String get offlineHostDefaultName => 'Host';
+
+  @override
+  String get offlineHostLanRoom => 'Host LAN room';
+
+  @override
+  String get offlinePassAndPlaySetup => 'Pass & Play setup';
+
+  @override
+  String offlinePlayersOfMax(int count, int max) {
+    return 'Players ($count/$max)';
+  }
+
+  @override
+  String get offlinePlayerName => 'Player name';
+
+  @override
+  String get offlineSetName => 'Set';
+
+  @override
+  String get offlineAddPlayer => 'Add';
+
+  @override
+  String get offlineCreateLanRoom => 'Create LAN room';
+
+  @override
+  String get offlineYouSuffix => '(you)';
+
+  @override
+  String get offlineHostLeftGame => 'The host left the game.';
+
+  @override
+  String get offlineRemovedByHost => 'The host removed you from the room.';
+
+  @override
+  String get avatarCollectionTitle => 'Avatar collection';
+
+  @override
+  String get avatarCollectionHint => 'Pick a ready-made portrait';
+
+  @override
+  String get avatarCollectionMen => 'Men';
+
+  @override
+  String get avatarCollectionWomen => 'Women';
+
+  @override
+  String get avatarCollectionConfirm => 'Use this avatar';
+
+  @override
+  String get avatarCollectionCurrent => 'Current';
+
+  @override
+  String avatarCollectionItemLabel(int number) {
+    return 'Avatar $number';
+  }
 }

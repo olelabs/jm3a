@@ -75,9 +75,14 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
     // other pack surface. Mirrors the identical fix already applied to
     // the OTHER-user profile view — see user_profile_screen.dart's
     // visibleMostPlayed.
-    final visibleMostPlayed = profile.mostPlayedPacks
-        .where(context.watch<PackProvider>().isOwned)
-        .toList();
+    final packProvider = context.watch<PackProvider>();
+    final visibleMostPlayed = packProvider.visibleToViewer(
+      profile.mostPlayedPacks,
+    );
+    // Same viewer-access rule for the user's own created packs: the
+    // profile shows what the viewer can use, not what they created
+    // (creators manage every pack they made in the creator dashboard).
+    final visibleCreated = packProvider.visibleToViewer(profile.createdPacks);
 
     return Scaffold(
       // Transparent so HomeShellScreen's PlayfulBackground (the premium
@@ -187,10 +192,10 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                     const SizedBox(height: 16),
                   ],
 
-                  if (profile.createdPacks.isNotEmpty) ...[
+                  if (visibleCreated.isNotEmpty) ...[
                     _PackSection(
                       title: l10n.profileMyCreatedPacks,
-                      packs: profile.createdPacks,
+                      packs: visibleCreated,
                     ).animate(delay: 250.ms).fadeIn(),
                     const SizedBox(height: 16),
                   ],
@@ -251,6 +256,34 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                       onTap: () =>
                           AppRouter.router.push(RouteNames.avatarCreator),
                     ).animate(delay: 280.ms).fadeIn(),
+
+                    ListTile(
+                      key: const Key('profile-avatar-collection'),
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A6E56).withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.grid_view_rounded,
+                          color: Color(0xFF0A6E56),
+                          size: 22,
+                        ),
+                      ),
+                      title: Text(
+                        l10n.avatarCollectionTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(l10n.avatarCollectionHint),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      onTap: () =>
+                          AppRouter.router.push(RouteNames.avatarCollection),
+                    ).animate(delay: 290.ms).fadeIn(),
                   ],
 
                   if (!user.isVerifiedCreator)
@@ -514,6 +547,12 @@ class _StatsRow extends StatelessWidget {
     final profile = context.watch<ProfileProvider>();
     final loaded = profile.hasLoadedProfileHome;
     final stats = profile.stats;
+    // Counts only packs the viewer can see, so the stat never reveals
+    // packs filtered out of the list below.
+    final visiblePackCount = context
+        .watch<PackProvider>()
+        .visibleToViewer(profile.createdPacks)
+        .length;
 
     return ProfileStatsSection(
       loaded: loaded,
@@ -525,7 +564,7 @@ class _StatsRow extends StatelessWidget {
       gamesLabel: l10n.profileGames,
       friends: stats.friendsCount,
       friendsLabel: l10n.profileFriends,
-      packs: stats.packsCount,
+      packs: visiblePackCount,
       packsLabel: l10n.profilePacks,
       followers: stats.followersCount,
       followersLabel: l10n.friendsFollowersTitle,

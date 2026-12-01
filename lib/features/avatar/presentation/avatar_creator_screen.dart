@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/extensions/context_ext.dart';
+import '../data/avatar_collection.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../shared/widgets/overlays/confirm_dialog.dart';
 
@@ -290,12 +292,31 @@ class AvatarService extends ChangeNotifier {
   static const _prefKey = 'avataaars_config_v1';
   static const _lastSavedKey = 'avataaars_last_saved_v1';
   static const _reactionStyleKey = 'reaction_style_v1';
+  static const _presetKey = 'avatar_collection_preset_v1';
   static const cooldown = Duration(hours: 24);
 
   AvatarConfig _config = AvatarConfig.defaults;
   DateTime? _lastSavedAt;
   String _reactionStyle = 'emoji';
   AvatarConfig get config => _config;
+
+  /// The bundled collection avatar currently chosen, if any (see
+  /// AvatarCollection). Mutually exclusive with a builder avatar: saving
+  /// either one replaces the other in profiles.avatar_config.
+  String? _presetId;
+  String? get presetId => _presetId;
+
+  /// Test seam for the profiles.avatar_config write; null in the app.
+  @visibleForTesting
+  static Future<void> Function(Map<String, dynamic> avatarConfig)?
+  debugProfileWriter;
+
+  @visibleForTesting
+  void debugReset() {
+    _config = AvatarConfig.defaults;
+    _presetId = null;
+    _lastSavedAt = null;
+  }
   String get reactionStyle => _reactionStyle;
   bool get reactionStyleIsAvatar => _reactionStyle == 'avatar';
 
@@ -330,7 +351,40 @@ class AvatarService extends ChangeNotifier {
       _lastSavedAt = DateTime.fromMillisecondsSinceEpoch(lastSavedMs);
     }
     _reactionStyle = prefs.getString(_reactionStyleKey) ?? 'emoji';
+    final preset = prefs.getString(_presetKey);
+    _presetId = AvatarCollection.isKnownId(preset) ? preset : null;
     notifyListeners();
+  }
+
+  /// Saves a collection avatar as profiles.avatar_config = {"preset": id}.
+  /// Shares the builder's 24h cooldown. Unlike [save], the profile write
+  /// happens FIRST and a failure leaves local state untouched (returns
+  /// false), so the picker never shows a choice that wasn't stored.
+  Future<bool> savePreset(String id) async {
+    if (!AvatarCollection.isKnownId(id) || !canSave) return false;
+    final cfg = AvatarCollection.configFor(id);
+    try {
+      final writer = debugProfileWriter;
+      if (writer != null) {
+        await writer(cfg);
+      } else {
+        final uid = Supabase.instance.client.auth.currentUser?.id;
+        if (uid == null) return false;
+        await Supabase.instance.client
+            .from('profiles')
+            .update({'avatar_config': cfg})
+            .eq('id', uid);
+      }
+    } catch (_) {
+      return false;
+    }
+    _presetId = id;
+    _lastSavedAt = DateTime.now();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_presetKey, id);
+    await prefs.setInt(_lastSavedKey, _lastSavedAt!.millisecondsSinceEpoch);
+    notifyListeners();
+    return true;
   }
 
   Future<bool> save(AvatarConfig cfg) async {
@@ -340,6 +394,8 @@ class AvatarService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefKey, jsonEncode(cfg.toMap()));
     await prefs.setInt(_lastSavedKey, _lastSavedAt!.millisecondsSinceEpoch);
+    _presetId = null;
+    await prefs.remove(_presetKey);
     final uid = Supabase.instance.client.auth.currentUser?.id;
     if (uid != null) {
       await Supabase.instance.client
@@ -379,8 +435,10 @@ class AvatarService extends ChangeNotifier {
       }
     }
     _config = AvatarConfig.defaults;
+    _presetId = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefKey);
+    await prefs.remove(_presetKey);
     notifyListeners();
     return true;
   }

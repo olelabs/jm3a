@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/extensions/context_ext.dart';
 import '../../features/auth/domain/entities/user_entity.dart';
+import '../../features/avatar/data/avatar_collection.dart';
 import '../../features/avatar/presentation/avatar_creator_screen.dart'
     show AvatarConfig;
 import '../widgets/profile_share_card.dart';
@@ -150,10 +152,30 @@ Future<String?> _renderProfileShareCard(
 /// already painted, and a still-loading network image would be captured
 /// as blank/placeholder.
 Future<Widget> _loadAvatarWidget(UserEntity user) async {
+  // Bundled collection avatar: read the asset fully before the snapshot,
+  // same reason as the network case below.
+  final presetId = user.isPremium
+      ? AvatarCollection.presetIdFrom(user.avatarConfig)
+      : null;
+  if (presetId != null) {
+    try {
+      final svg = await rootBundle.loadString(
+        AvatarCollection.assetPathFor(presetId),
+      );
+      return ColoredBox(
+        color: const Color(0xFFE3ECE8),
+        child: ShareCardSvgAvatar(svgString: svg),
+      );
+    } catch (_) {
+      return ShareCardInitialsAvatar(displayName: user.displayName);
+    }
+  }
+
   String? url;
   if (user.isPremium &&
       user.avatarConfig != null &&
-      user.avatarConfig!.isNotEmpty) {
+      user.avatarConfig!.isNotEmpty &&
+      !AvatarCollection.isPresetConfig(user.avatarConfig)) {
     url = AvatarConfig.fromMap(user.avatarConfig!).avatarUrl;
   } else {
     url = user.avatarUrl;

@@ -5537,6 +5537,7 @@
 //   }
 // }
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -5955,6 +5956,31 @@ class PackRepository extends BaseRepository {
     return 'price_mru.eq.0,id.in.(${ownedPackIds.join(',')})';
   }
 
+  @visibleForTesting
+  static String usablePacksFilterForTest(List<String> ownedPackIds) =>
+      _usablePacksFilter(ownedPackIds);
+
+  /// Pack ids the CURRENT signed-in viewer holds an active entitlement for —
+  /// exactly the getMyPurchasedPacks / PackProvider.isOwned definition
+  /// (pack_purchases: buyer = viewer, status = completed, not expired).
+  /// Profile pack lists are filtered by THIS (the viewer's access), never by
+  /// the profile owner's purchases, ownership or creator status. Resolved
+  /// here rather than taken from the caller so it cannot lag behind or be
+  /// confused with the profile owner's id. No viewer (guest) → free only.
+  Future<List<String>> _viewerActivePackIds() async {
+    final viewerId = _supabase.auth.currentUser?.id;
+    if (viewerId == null) return const [];
+    final rows = await _supabase
+        .from('pack_purchases')
+        .select('pack_id')
+        .eq('buyer_id', viewerId)
+        .eq('status', 'completed')
+        .or(
+          'expires_at.is.null,expires_at.gt.${DateTime.now().toIso8601String()}',
+        );
+    return rows.map((r) => r['pack_id'] as String).toSet().toList();
+  }
+
   Future<List<PackEntity>> getMyPurchasedPacks(String userId) => guardedCall(
     operationName: 'getMyPurchasedPacks',
     operation: () async {
@@ -6352,7 +6378,12 @@ class PackRepository extends BaseRepository {
 
           final topIds = counts.entries.toList()
             ..sort((a, b) => b.value.compareTo(a.value));
-          final ids = topIds.take(10).map((e) => e.key).toList();
+          // Candidates first, then the VIEWER's access filter in the query
+          // itself, then the top 10 of what remains — so a profile never
+          // receives an inaccessible pack's row, and inaccessible packs do
+          // not crowd accessible ones out of the top 10.
+          final candidateIds = topIds.take(50).map((e) => e.key).toList();
+          final viewerPackIds = await _viewerActivePackIds();
 
           final packRows = await _supabase
               .from('packs')
@@ -6365,14 +6396,16 @@ class PackRepository extends BaseRepository {
                 min_players, max_players, category_id, download_url, published_at, created_at,
                 profiles!creator_id(username, display_name, avatar_url, verification_status, is_official_account)
               ''')
-              .inFilter('id', ids)
-              .isFilter('deleted_at', null);
+              .inFilter('id', candidateIds)
+              .isFilter('deleted_at', null)
+              .or(_usablePacksFilter(viewerPackIds));
 
           final packsById = {
             for (final row in packRows) row['id'] as String: _rowToEntity(row),
           };
-          return ids
+          return candidateIds
               .where(packsById.containsKey)
+              .take(10)
               .map((id) => packsById[id]!)
               .toList();
         },
@@ -6408,6 +6441,10 @@ class PackRepository extends BaseRepository {
               .eq('creator_id', creatorId)
               .eq('status', 'approved')
               .isFilter('deleted_at', null)
+              // The VIEWER's access, not the creator's: free, or one the
+              // viewer holds an active entitlement for. Applies to every
+              // profile, including the viewer's own and Jma3a Official.
+              .or(_usablePacksFilter(await _viewerActivePackIds()))
               .order('total_plays', ascending: false);
           return rows.map(_rowToEntity).toList();
         },

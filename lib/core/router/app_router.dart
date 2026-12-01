@@ -52,6 +52,7 @@ import '../../features/premium/presentation/background_color_screen.dart';
 import '../../features/premium/presentation/game_card_color_screen.dart';
 import '../../features/premium/presentation/premium_avatar_service.dart'; // likely needed for avatar picker
 import '../../features/avatar/presentation/avatar_creator_screen.dart'; // ✅ restored
+import '../../features/avatar/presentation/avatar_collection_screen.dart';
 import '../../features/profile/presentation/screens/creator_recovery_complaint_screen.dart';
 import '../../features/profile/presentation/screens/creator_verification_screen.dart';
 import '../../features/friends/presentation/screens/followers_screen.dart';
@@ -311,6 +312,7 @@ class AppRouter {
           RouteNames.gameCardColor,
           RouteNames.avatarPicker, // ✅ added avatar picker
           RouteNames.avatarCreator, // ✅ added avatar creator
+          RouteNames.avatarCollection,
           RouteNames.join,
         ];
         // Critical invariant (see brief): this fast-path must NEVER
@@ -751,6 +753,11 @@ class AppRouter {
           path: RouteNames.avatarCreator,
           parentNavigatorKey: rootKey,
           builder: (_, __) => const AvatarCreatorScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.avatarCollection,
+          parentNavigatorKey: rootKey,
+          builder: (_, __) => const AvatarCollectionScreen(),
         ),
         GoRoute(
           path: RouteNames.creatorVerification,

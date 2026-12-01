@@ -1,5 +1,5 @@
 name: jma3a
-description: "A new Flutter project."
+description: "Jma3a multiplayer card games."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -81,6 +81,11 @@ dependencies:
   uuid: ^4.4.2
   video_player: ^2.11.1
   animated_emoji: ^3.2.1
+  # EXPERIMENTAL login scene (lib/features/auth/presentation/widgets/
+  # experimental/login_desert_scene.dart). Already resolved transitively via
+  # animated_emoji at 3.3.3; listed directly only because the experiment
+  # imports it. Remove together with the experiment if rejected.
+  lottie: ^3.3.3
 dev_dependencies:
   build_runner: ^2.4.11
   fake_async: ^1.3.1
@@ -111,10 +116,15 @@ flutter:
     - assets/images/
     - assets/images/stickers/
     - assets/images/backgrounds/
+    # Bundled avatar collection (lib/features/avatar/data/avatar_collection.dart);
+    # regenerate with tool/avatars/build.sh.
+    - assets/avatars/
     # MOUJ TECH app-ownership logo — see lib/core/constants/app_branding.dart.
     # Directory is registered now (empty except for a placeholder) so the
     # real logo file can be dropped in later with no other change needed.
     - assets/images/branding/
+    # EXPERIMENTAL login scene animation — remove with the experiment.
+    - assets/experimental/login_scene/
     # In-game floating reaction emoji (see lib/shared/widgets/
     # animated_reaction_overlay.dart's _kAnimatedEmojiMap) — bundled
     # explicitly so AnimatedEmojiSource.asset resolves offline/on a LAN

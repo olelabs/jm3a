@@ -125,6 +125,7 @@ abstract final class RouteNames {
   static const gameCardColor = '/theme-picker/game-card-color';
   static const avatarPicker = '/avatar-picker';
   static const avatarCreator = '/avatar-creator';
+  static const avatarCollection = '/avatar-collection';
   static const creatorVerification = '/creator-verification';
   static const creatorRecoveryComplaint = '/creator-recovery-complaint';
   static const join = '/join';

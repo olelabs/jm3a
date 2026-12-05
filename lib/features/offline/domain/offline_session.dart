@@ -1365,16 +1365,21 @@ class LanRoomDescriptor extends Equatable {
   @override
   List<Object?> get props => [sessionId, hostAddress, port];
 
-  LanRoomDescriptor copyWith({String? hostAddress}) => LanRoomDescriptor(
+  LanRoomDescriptor copyWith({
+    String? hostAddress,
+    int? port,
+    int? playerCount,
+    DateTime? advertisedAt,
+  }) => LanRoomDescriptor(
     sessionId: sessionId,
     hostName: hostName,
     hostAddress: hostAddress ?? this.hostAddress,
-    port: port,
+    port: port ?? this.port,
     gameType: gameType,
-    playerCount: playerCount,
+    playerCount: playerCount ?? this.playerCount,
     maxPlayers: maxPlayers,
     packName: packName,
-    advertisedAt: advertisedAt,
+    advertisedAt: advertisedAt ?? this.advertisedAt,
     maxRounds: maxRounds,
     turnTimerSeconds: turnTimerSeconds,
     allowSpicy: allowSpicy,

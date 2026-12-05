@@ -72,6 +72,12 @@
 	<string>Used to scan a room or profile QR code</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Used to record voice proof for game challenges and, if you choose, to talk with other players in live voice chat</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Used to find and host offline game rooms with friends on the same Wi-Fi</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_jma3a._tcp</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

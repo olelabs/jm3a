@@ -34,8 +34,31 @@ const _kGreen = Color(0xFF4ADE80);
 const _kOrange = Color(0xFFFB923C);
 
 // ── Root screen ───────────────────────────────────────────────────────────────
-class OfflinePlayScreen extends StatelessWidget {
+class OfflinePlayScreen extends StatefulWidget {
   const OfflinePlayScreen({super.key});
+
+  @override
+  State<OfflinePlayScreen> createState() => _OfflinePlayScreenState();
+}
+
+class _OfflinePlayScreenState extends State<OfflinePlayScreen> {
+  // Captured up front: dispose() may not look up providers.
+  late final OfflineGameProvider _provider;
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = context.read<OfflineGameProvider>();
+  }
+
+  @override
+  void dispose() {
+    // Leaving a LAN game (back, or "Back to menu" after it ended) closes the
+    // connection / the room. Pass & Play keeps its saved session.
+    if (_provider.session?.mode == OfflineMode.lan) _provider.leaveLan();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<OfflineGameProvider>(
@@ -211,7 +234,7 @@ class _ChatBadgeButton extends StatelessWidget {
   final OfflineGameProvider game;
   @override
   Widget build(BuildContext context) => Stack(
-    alignment: Alignment.topRight,
+    alignment: AlignmentDirectional.topEnd,
     children: [
       IconButton(
         icon: const Icon(
@@ -229,9 +252,9 @@ class _ChatBadgeButton extends StatelessWidget {
         },
       ),
       if (game.unreadChatCount > 0)
-        Positioned(
+        PositionedDirectional(
           top: 8,
-          right: 8,
+          end: 8,
           child:
               Container(
                     width: 16,
@@ -347,7 +370,7 @@ class _PlayerTurnStrip extends StatelessWidget {
             final isCurrent = p.id == currentId;
             final isMe = !isPassAndPlay && p.id == myId;
             return Padding(
-              padding: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsetsDirectional.only(end: 10),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -848,9 +871,9 @@ class _TodCardPhaseState extends State<_TodCardPhase> {
                         fit: BoxFit.cover,
                       ),
                     ),
-                    Positioned(
+                    PositionedDirectional(
                       top: 4,
-                      right: 4,
+                      end: 4,
                       child: GestureDetector(
                         onTap: () => setS(() => imgB64 = null),
                         child: const CircleAvatar(
@@ -1240,9 +1263,13 @@ class _NhieView extends StatelessWidget {
     final hasVoted = myVote != null;
     final haveCount = s.voteEntries.values.where((v) => v.haveI).length;
     final neverCount = s.voteEntries.values.where((v) => !v.haveI).length;
-    final allVoted = passAndPlay
-        ? hasVoted
-        : s.voteEntries.length >= session.players.length;
+    // Only players still connected can vote: one who dropped out mid-game
+    // must not leave the host stuck on "waiting for 1 more".
+    final voters = session.players.where((p) => p.isConnected).toList();
+    final waitingFor = voters
+        .where((p) => !s.voteEntries.containsKey(p.id))
+        .length;
+    final allVoted = passAndPlay ? hasVoted : waitingFor == 0;
     final effectiveId = passAndPlay ? _currentPlayerId(game) : myId;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -1396,7 +1423,9 @@ class _NhieView extends StatelessWidget {
             ),
             if (!allVoted && !passAndPlay)
               LinearProgressIndicator(
-                value: s.voteEntries.length / session.players.length,
+                value: voters.isEmpty
+                    ? 1
+                    : (voters.length - waitingFor) / voters.length,
                 backgroundColor: Colors.white.withOpacity(0.08),
                 color: _kTeal,
               ).animate().fadeIn(),
@@ -1425,7 +1454,7 @@ class _NhieView extends StatelessWidget {
               label: Text(
                 (allVoted || passAndPlay)
                     ? context.l10n.nhieNextCard
-                    : context.l10n.offlineWaitingForMore(session.players.length - s.voteEntries.length),
+                    : context.l10n.offlineWaitingForMore(waitingFor),
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
@@ -2145,7 +2174,10 @@ class _MemeViewState extends State<_MemeView> {
     final winnerId = s.roundWinnerId;
     final winnerName = names[winnerId] ?? winnerId ?? '?';
     final winnerSub = s.submissions[winnerId];
-    final allVoted = s.votes.length >= s.submissions.length;
+    // The engine only enters results once every player has voted or passed
+    // (a pass is how a dropped LAN player's turn is settled), so the round
+    // is complete here. Counting votes against submissions instead left the
+    // host stuck on "waiting for 1 more" whenever someone passed.
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -2256,16 +2288,12 @@ class _MemeViewState extends State<_MemeView> {
           const SizedBox(height: 20),
           if (widget.game.isLanHost)
             FilledButton.icon(
-              onPressed: allVoted
-                  ? () => _doAction(widget.game, widget.myId, {
-                      'action': 'advance',
-                    }, passAndPlay: false)
-                  : null,
+              onPressed: () => _doAction(widget.game, widget.myId, {
+                'action': 'advance',
+              }, passAndPlay: false),
               style: FilledButton.styleFrom(
-                backgroundColor: allVoted
-                    ? _kYellow
-                    : Colors.white.withOpacity(0.1),
-                foregroundColor: allVoted ? _kNavy : Colors.white38,
+                backgroundColor: _kYellow,
+                foregroundColor: _kNavy,
                 minimumSize: const Size(double.infinity, 52),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -2273,9 +2301,7 @@ class _MemeViewState extends State<_MemeView> {
               ),
               icon: const Icon(Icons.skip_next_rounded),
               label: Text(
-                allVoted
-                    ? context.l10n.memeNextRound
-                    : context.l10n.offlineWaitingForMore(s.submissions.length - s.votes.length),
+                context.l10n.memeNextRound,
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
@@ -2589,9 +2615,9 @@ class _ViewOnceImageState extends State<_ViewOnceImage> {
                       ),
                     ),
                   if (_revealed)
-                    Positioned(
+                    PositionedDirectional(
                       bottom: 8,
-                      right: 8,
+                      end: 8,
                       child: GestureDetector(
                         onTap: () => setState(() => _viewed = true),
                         child: Container(
@@ -2994,8 +3020,8 @@ class _CardBottomStrip extends StatelessWidget {
             child: Divider(height: 1, color: accentColor.withOpacity(0.50)),
           ),
           // Thumbnail
-          Positioned(
-            left: 10,
+          PositionedDirectional(
+            start: 10,
             top: 0,
             bottom: 0,
             child: Center(
@@ -3021,9 +3047,9 @@ class _CardBottomStrip extends StatelessWidget {
             ),
           ),
           // Label
-          Positioned(
-            left: 52,
-            right: 10,
+          PositionedDirectional(
+            start: 52,
+            end: 10,
             top: 0,
             bottom: 0,
             child: Center(

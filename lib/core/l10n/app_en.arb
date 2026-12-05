@@ -3476,5 +3476,38 @@
         "type": "int"
       }
     }
-  }
+  },
+  "offlineRoomFull": "This room is full.",
+  "offlineGameAlreadyStarted": "This game has already started. Ask the host to start a new room.",
+  "offlineLostConnectionToHost": "Lost connection to the host.",
+  "offlineDiscoveryUnavailable": "Can't search for rooms on this network right now.",
+  "offlineLocalNetworkTitle": "Allow Local Network access",
+  "offlineLocalNetworkBodyIos": "Jma3a needs Local Network access to find and host rooms. Open Settings → Privacy & Security → Local Network and turn on Jma3a.",
+  "offlineOpenSettings": "Open Settings",
+  "offlineNoRoomsHelpTitle": "No rooms found yet",
+  "offlineNoRoomsHelpBody": "Check that both devices are on the same Wi-Fi (not a guest network) or the host's hotspot. On iPhone, Local Network access must be on for Jma3a.",
+  "offlineJoinByAddress": "Join by address",
+  "offlineRoomAddressLabel": "Room address",
+  "offlineRoomAddressHint": "e.g. 192.168.1.20",
+  "offlineInvalidRoomAddress": "Enter the address shown on the host's screen.",
+  "offlineHostAddressInfo": "Room address: {address}",
+  "@offlineHostAddressInfo": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineHostNotDiscoverable": "Nearby devices may not see this room automatically. Players can still join with “Join by address”.",
+  "offlineNoWifiToHost": "Connect to Wi-Fi or turn on your hotspot so other players can join.",
+  "offlineManualJoinHelp": "On the host's phone, the address is shown under the room name.",
+  "offlineManualRoomName": "Room at {address}",
+  "@offlineManualRoomName": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineNoCardsInPack": "This pack has no cards on this device. Download it again while online, then try again."
 }

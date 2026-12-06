@@ -11331,6 +11331,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Avatar {number}'**
   String avatarCollectionItemLabel(int number);
+
+  /// No description provided for @offlineRoomFull.
+  ///
+  /// In en, this message translates to:
+  /// **'This room is full.'**
+  String get offlineRoomFull;
+
+  /// No description provided for @offlineGameAlreadyStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'This game has already started. Ask the host to start a new room.'**
+  String get offlineGameAlreadyStarted;
+
+  /// No description provided for @offlineLostConnectionToHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost connection to the host.'**
+  String get offlineLostConnectionToHost;
+
+  /// No description provided for @offlineDiscoveryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t search for rooms on this network right now.'**
+  String get offlineDiscoveryUnavailable;
+
+  /// No description provided for @offlineLocalNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Local Network access'**
+  String get offlineLocalNetworkTitle;
+
+  /// No description provided for @offlineLocalNetworkBodyIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Jma3a needs Local Network access to find and host rooms. Open Settings → Privacy & Security → Local Network and turn on Jma3a.'**
+  String get offlineLocalNetworkBodyIos;
+
+  /// No description provided for @offlineOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get offlineOpenSettings;
+
+  /// No description provided for @offlineNoRoomsHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No rooms found yet'**
+  String get offlineNoRoomsHelpTitle;
+
+  /// No description provided for @offlineNoRoomsHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that both devices are on the same Wi-Fi (not a guest network) or the host\'s hotspot. On iPhone, Local Network access must be on for Jma3a.'**
+  String get offlineNoRoomsHelpBody;
+
+  /// No description provided for @offlineJoinByAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Join by address'**
+  String get offlineJoinByAddress;
+
+  /// No description provided for @offlineRoomAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Room address'**
+  String get offlineRoomAddressLabel;
+
+  /// No description provided for @offlineRoomAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 192.168.1.20'**
+  String get offlineRoomAddressHint;
+
+  /// No description provided for @offlineInvalidRoomAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the address shown on the host\'s screen.'**
+  String get offlineInvalidRoomAddress;
+
+  /// No description provided for @offlineHostAddressInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Room address: {address}'**
+  String offlineHostAddressInfo(String address);
+
+  /// No description provided for @offlineHostNotDiscoverable.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby devices may not see this room automatically. Players can still join with “Join by address”.'**
+  String get offlineHostNotDiscoverable;
+
+  /// No description provided for @offlineNoWifiToHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Wi-Fi or turn on your hotspot so other players can join.'**
+  String get offlineNoWifiToHost;
+
+  /// No description provided for @offlineManualJoinHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'On the host\'s phone, the address is shown under the room name.'**
+  String get offlineManualJoinHelp;
+
+  /// No description provided for @offlineManualRoomName.
+  ///
+  /// In en, this message translates to:
+  /// **'Room at {address}'**
+  String offlineManualRoomName(String address);
+
+  /// No description provided for @offlineNoCardsInPack.
+  ///
+  /// In en, this message translates to:
+  /// **'This pack has no cards on this device. Download it again while online, then try again.'**
+  String get offlineNoCardsInPack;
 }
 
 class _AppLocalizationsDelegate

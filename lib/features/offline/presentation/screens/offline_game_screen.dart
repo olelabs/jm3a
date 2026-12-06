@@ -49,9 +49,16 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
         OfflineRepository.instance.getActiveSession(),
         OfflineRepository.instance.getAvailablePackCount(),
       ]);
+      var resumable = results[0] as OfflineSession?;
+      // Only Pass & Play can be resumed; a LAN game left behind by a killed
+      // app needs the other phones and is closed instead.
+      if (resumable != null && resumable.mode == OfflineMode.lan) {
+        await OfflineRepository.instance.endSession(resumable.id);
+        resumable = null;
+      }
       if (mounted) {
         setState(() {
-          _resumable = results[0] as OfflineSession?;
+          _resumable = resumable;
           _packCount = results[1] as int;
           _checking = false;
         });
@@ -77,7 +84,13 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
           child: OfflineSetupScreen(mode: mode),
         ),
       ),
-    );
+    ).then((_) => _refreshAfterReturn());
+  }
+
+  /// Back on the menu: the game just played may have ended (or a LAN room
+  /// was closed), so the "Resume" card must not offer it any more.
+  void _refreshAfterReturn() {
+    if (mounted) _checkState();
   }
 
   Future<void> _resumeSession() async {
@@ -92,7 +105,7 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
             child: const OfflinePlayScreen(),
           ),
         ),
-      );
+      ).then((_) => _refreshAfterReturn());
     } else {
       context.showErrorSnackBar(context.l10n.offlineCouldNotResume);
     }
@@ -152,6 +165,10 @@ class _OfflineGameScreenState extends State<OfflineGameScreen> {
                         session: _resumable!,
                         onResume: _resumeSession,
                         onDiscard: () {
+                          // End it in the local DB too, or the card comes
+                          // back the next time this menu opens.
+                          final id = _resumable!.id;
+                          OfflineRepository.instance.endSession(id).ignore();
                           _provider.reset();
                           setState(() => _resumable = null);
                         },

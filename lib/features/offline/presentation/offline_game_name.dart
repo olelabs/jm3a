@@ -25,5 +25,9 @@ String offlineErrorMessage(
   OfflineErrorKind.removedByHost => context.l10n.offlineRemovedByHost,
   OfflineErrorKind.resumeFailed => context.l10n.offlineCouldNotResume,
   OfflineErrorKind.connectionFailed => context.l10n.offlineConnectionFailed,
+  OfflineErrorKind.roomFull => context.l10n.offlineRoomFull,
+  OfflineErrorKind.gameInProgress => context.l10n.offlineGameAlreadyStarted,
+  OfflineErrorKind.connectionLost => context.l10n.offlineLostConnectionToHost,
+  OfflineErrorKind.noCards => context.l10n.offlineNoCardsInPack,
   OfflineErrorKind.other => fallback,
 };

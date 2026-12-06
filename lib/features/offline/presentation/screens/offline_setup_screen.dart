@@ -187,7 +187,12 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                     const Text('❌', style: TextStyle(fontSize: 48)),
                     const SizedBox(height: 12),
                     Text(
-                      provider.error ?? context.l10n.offlineSetupFailed,
+                      // provider.error is technical (English, for logs).
+                      offlineErrorMessage(
+                        context,
+                        provider.errorKind,
+                        fallback: context.l10n.offlineSetupFailed,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
@@ -398,7 +403,7 @@ class _GameTypeSelector extends StatelessWidget {
         final isSelected = selected == gt;
         return Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsetsDirectional.only(end: 8),
             child: GestureDetector(
               onTap: () => onChanged(gt),
               child: AnimatedContainer(

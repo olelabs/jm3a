@@ -6408,4 +6408,74 @@ class AppLocalizationsAr extends AppLocalizations {
   String avatarCollectionItemLabel(int number) {
     return 'الصورة الرمزية $number';
   }
+
+  @override
+  String get offlineRoomFull => 'هذه الغرفة ممتلئة.';
+
+  @override
+  String get offlineGameAlreadyStarted =>
+      'بدأت هذه اللعبة بالفعل. اطلب من المضيف إنشاء غرفة جديدة.';
+
+  @override
+  String get offlineLostConnectionToHost => 'انقطع الاتصال بالمضيف.';
+
+  @override
+  String get offlineDiscoveryUnavailable =>
+      'تعذّر البحث عن الغرف على هذه الشبكة حاليًا.';
+
+  @override
+  String get offlineLocalNetworkTitle => 'اسمح بالوصول إلى الشبكة المحلية';
+
+  @override
+  String get offlineLocalNetworkBodyIos =>
+      'يحتاج جماعة إلى الوصول إلى الشبكة المحلية للعثور على الغرف واستضافتها. افتح الإعدادات ← الخصوصية والأمان ← الشبكة المحلية وفعّل جماعة.';
+
+  @override
+  String get offlineOpenSettings => 'فتح الإعدادات';
+
+  @override
+  String get offlineNoRoomsHelpTitle => 'لم يتم العثور على غرف بعد';
+
+  @override
+  String get offlineNoRoomsHelpBody =>
+      'تأكد أن الجهازين على نفس شبكة الواي فاي (وليست شبكة ضيوف) أو على نقطة اتصال المضيف. على الآيفون، يجب تفعيل الوصول إلى الشبكة المحلية لتطبيق جماعة.';
+
+  @override
+  String get offlineJoinByAddress => 'الانضمام عبر العنوان';
+
+  @override
+  String get offlineRoomAddressLabel => 'عنوان الغرفة';
+
+  @override
+  String get offlineRoomAddressHint => 'مثال: 192.168.1.20';
+
+  @override
+  String get offlineInvalidRoomAddress =>
+      'أدخل العنوان الظاهر على شاشة المضيف.';
+
+  @override
+  String offlineHostAddressInfo(String address) {
+    return 'عنوان الغرفة: $address';
+  }
+
+  @override
+  String get offlineHostNotDiscoverable =>
+      'قد لا تظهر هذه الغرفة تلقائيًا للأجهزة القريبة. لا يزال بإمكان اللاعبين الانضمام عبر «الانضمام عبر العنوان».';
+
+  @override
+  String get offlineNoWifiToHost =>
+      'اتصل بشبكة واي فاي أو فعّل نقطة الاتصال حتى يتمكن اللاعبون الآخرون من الانضمام.';
+
+  @override
+  String get offlineManualJoinHelp =>
+      'يظهر العنوان على هاتف المضيف أسفل اسم الغرفة.';
+
+  @override
+  String offlineManualRoomName(String address) {
+    return 'غرفة على $address';
+  }
+
+  @override
+  String get offlineNoCardsInPack =>
+      'لا توجد بطاقات لهذه الحزمة على هذا الجهاز. نزّلها مجددًا عند الاتصال بالإنترنت ثم حاول مرة أخرى.';
 }

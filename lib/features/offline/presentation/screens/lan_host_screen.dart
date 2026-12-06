@@ -1,11 +1,11 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:jma3a/features/offline/services/lan_service.dart';
 import 'package:provider/provider.dart';
-
-import '../../../../core/utils/app_logger.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/extensions/context_ext.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -15,6 +15,7 @@ import '../../../games/engine/base_game_engine.dart';
 import '../offline_game_name.dart';
 import '../../data/offline_game_provider.dart';
 import '../../domain/offline_session.dart';
+import '../../services/lan_discovery.dart';
 import 'offline_play_screen.dart';
 
 // ── Host screen ───────────────────────────────────────────────────────────────
@@ -37,19 +38,54 @@ class LanHostScreen extends StatefulWidget {
   State<LanHostScreen> createState() => _LanHostScreenState();
 }
 
-class _LanHostScreenState extends State<LanHostScreen> {
+class _LanHostScreenState extends State<LanHostScreen>
+    with WidgetsBindingObserver {
   bool _isStarting = false;
+  bool _launched = false;
+  // Captured up front: dispose() may not look up providers.
+  late final OfflineGameProvider _provider;
+  StreamSubscription<String?>? _netSub;
 
   @override
   void initState() {
     super.initState();
+    _provider = context.read<OfflineGameProvider>();
+    WidgetsBinding.instance.addObserver(this);
     Future.delayed(Duration.zero, () {
       if (mounted) _startHosting();
     });
+    // New Wi-Fi / hotspot: re-announce on the new network.
+    _netSub = LanService.instance.watchLanAddress().listen(
+      (_) => _refresh(),
+      onError: (_) {},
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _netSub?.cancel();
+    // Backed out of the lobby: close the room so it stops showing up on
+    // other phones and joined players are told. (Not when the game was
+    // launched — this screen is then replaced by the game screen.)
+    if (!_launched) _provider.leaveLan();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // iOS may withdraw the Bonjour registration while the app is in the
+    // background; publish it again when the host comes back.
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    context.read<OfflineGameProvider>().refreshLanAdvertising();
   }
 
   Future<void> _startHosting() async {
-    final provider = context.read<OfflineGameProvider>();
+    final provider = _provider;
     await provider.startLanHost(
       gameType: widget.gameType,
       config: widget.config,
@@ -68,6 +104,7 @@ class _LanHostScreenState extends State<LanHostScreen> {
     await provider.startLanGame();
 
     if (mounted) {
+      _launched = true;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -158,7 +195,10 @@ class _LanHostScreenState extends State<LanHostScreen> {
                               ),
                             ),
                             Text(
-                              context.l10n.offlineGameTypeAndPack(offlineGameName(context, widget.gameType), widget.pack.name),
+                              context.l10n.offlineGameTypeAndPack(
+                                offlineGameName(context, widget.gameType),
+                                widget.pack.name,
+                              ),
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 13,
@@ -171,7 +211,9 @@ class _LanHostScreenState extends State<LanHostScreen> {
                   ),
                 ).animate().fadeIn(),
 
-                const SizedBox(height: 24),
+                _AdvertiseStatusNotice(status: game.lanAdvertiseStatus),
+
+                const SizedBox(height: 16),
 
                 // Instructions
                 Container(
@@ -210,7 +252,9 @@ class _LanHostScreenState extends State<LanHostScreen> {
                 Row(
                   children: [
                     Text(
-                      context.l10n.offlinePlayersCountDash(sessionPlayers.length),
+                      context.l10n.offlinePlayersCountDash(
+                        sessionPlayers.length,
+                      ),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -244,7 +288,9 @@ class _LanHostScreenState extends State<LanHostScreen> {
                 JButton(
                   label: joinedPlayers.isEmpty
                       ? context.l10n.offlineStartSolo
-                      : context.l10n.offlineStartGameCount(sessionPlayers.length),
+                      : context.l10n.offlineStartGameCount(
+                          sessionPlayers.length,
+                        ),
                   onPressed:
                       (game.loadState == OfflineLoadState.ready ||
                           game.loadState == OfflineLoadState.lobby)
@@ -257,6 +303,73 @@ class _LanHostScreenState extends State<LanHostScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Host: the room's address (for "Join by address") and a warning when
+/// automatic discovery is not working.
+class _AdvertiseStatusNotice extends StatelessWidget {
+  const _AdvertiseStatusNotice({required this.status});
+  final LanAdvertiseStatus? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = status;
+    if (s == null) return const SizedBox(height: 8);
+    final warning = s.lanAddress == null
+        ? context.l10n.offlineNoWifiToHost
+        : (s.isFailing || !s.bonjour)
+        ? context.l10n.offlineHostNotDiscoverable
+        : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (s.lanAddress != null)
+            Row(
+              children: [
+                const Icon(Icons.lan_outlined, size: 16),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    // The address itself is LTR digits in every locale.
+                    context.l10n.offlineHostAddressInfo(
+                      '\u2066${s.lanAddress}\u2069',
+                    ),
+                    key: const ValueKey('lan-host-address'),
+                    style: context.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          if (warning != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: AppColors.warningAmber,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      warning,
+                      key: const ValueKey('lan-host-warning'),
+                      style: context.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -324,68 +437,106 @@ class _PlayerChip extends StatelessWidget {
 // ── Join screen ───────────────────────────────────────────────────────────────
 
 class LanJoinScreen extends StatefulWidget {
-  const LanJoinScreen({super.key});
+  const LanJoinScreen({super.key, this.lan});
+
+  /// Injected in tests; the app uses [LanService.instance].
+  final LanService? lan;
+
+  /// How long to scan before showing the "no rooms found" help.
+  static const Duration noRoomsHelpDelay = Duration(seconds: 12);
 
   @override
   State<LanJoinScreen> createState() => _LanJoinScreenState();
 }
 
-class _LanJoinScreenState extends State<LanJoinScreen> {
+class _LanJoinScreenState extends State<LanJoinScreen>
+    with WidgetsBindingObserver {
   final _nameCtrl = TextEditingController();
-  final _lan = LanService.instance;
+  late final LanService _lan = widget.lan ?? LanService.instance;
   LanRoomDescriptor? _selectedRoom;
   List<LanRoomDescriptor> _rooms = [];
   bool _isConnecting = false;
-  StreamSubscription<LanRoomDescriptor>? _roomSub;
-  Timer? _refreshTimer;
+  StreamSubscription<List<LanRoomDescriptor>>? _roomSub;
+  StreamSubscription<String?>? _netSub;
+  LanDiscoveryStatus? _status;
+  bool _showNoRoomsHelp = false;
+  Timer? _helpTimer;
+  int _discoveryGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _startDiscovery();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (mounted)
-        setState(() {
-          _rooms = _rooms.where((r) => !r.isStale).toList();
-        });
-    });
+    // Wi-Fi changed (joined another network, toggled): rooms heard on the
+    // old network are meaningless and the sockets may be dead.
+    _netSub = _lan.watchLanAddress().listen((_) {
+      if (!_isConnecting) _startDiscovery();
+    }, onError: (_) {});
   }
 
-  Future<void> _startDiscovery() async {
-    _roomSub?.cancel();
-    try {
-      await _lan.startDiscovery();
-      _roomSub = _lan.roomStream.listen((room) {
-        if (!mounted) return;
-        setState(() {
-          _rooms = [
-            ..._rooms.where((r) => r.sessionId != room.sessionId && !r.isStale),
-            room,
-          ];
-        });
-      });
-    } catch (e) {
-      AppLogger.warning('LanJoin: discovery failed: $e');
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // iOS suspends sockets and Bonjour browsing in the background; start
+    // fresh when the player comes back.
+    if (state == AppLifecycleState.resumed && !_isConnecting) {
+      _startDiscovery();
     }
   }
 
-  /// Restart discovery after a failed join attempt
-  Future<void> _restartDiscovery() async {
-    setState(() {
-      _isConnecting = false;
-      _selectedRoom = null;
+  Future<void> _startDiscovery() async {
+    final generation = ++_discoveryGeneration;
+    _roomSub?.cancel();
+    _helpTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _rooms = [];
+        _showNoRoomsHelp = false;
+      });
+    }
+    final status = await _lan.startDiscovery();
+    if (!mounted || generation != _discoveryGeneration) return;
+    _roomSub = _lan.roomsStream.listen((rooms) {
+      if (!mounted) return;
+      setState(() {
+        _rooms = rooms;
+        if (rooms.isNotEmpty) _showNoRoomsHelp = false;
+        final sel = _selectedRoom;
+        if (sel != null &&
+            !sel.sessionId.startsWith(_manualPrefix) &&
+            !rooms.any((r) => r.sessionId == sel.sessionId)) {
+          _selectedRoom = null; // the room went away
+        }
+      });
     });
-    await _startDiscovery();
+    _helpTimer = Timer(LanJoinScreen.noRoomsHelpDelay, () {
+      if (mounted && _rooms.isEmpty) setState(() => _showNoRoomsHelp = true);
+    });
+    setState(() => _status = status);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _nameCtrl.dispose();
     _roomSub?.cancel();
-    _refreshTimer?.cancel();
-    // Stop UDP discovery to free the port, but keep TCP connection alive
+    _netSub?.cancel();
+    _helpTimer?.cancel();
+    // Stop discovery to free the port; a TCP connection made by _join stays.
     _lan.stopDiscovery();
     super.dispose();
+  }
+
+  static const _manualPrefix = 'manual:';
+
+  Future<void> _joinByAddress() async {
+    final room = await showDialog<LanRoomDescriptor>(
+      context: context,
+      builder: (_) => const _JoinByAddressDialog(),
+    );
+    if (room == null || !mounted) return;
+    setState(() => _selectedRoom = room);
+    if (_nameCtrl.text.trim().isNotEmpty) await _join();
   }
 
   Future<void> _join() async {
@@ -393,10 +544,9 @@ class _LanJoinScreenState extends State<LanJoinScreen> {
     setState(() => _isConnecting = true);
 
     final provider = context.read<OfflineGameProvider>();
-    final playerId = DateTime.now().millisecondsSinceEpoch.toString();
     final ok = await provider.connectToRoom(
       room: _selectedRoom!,
-      playerId: playerId,
+      playerId: OfflineGameProvider.lanPlayerId,
       playerName: _nameCtrl.text.trim(),
     );
 
@@ -410,27 +560,23 @@ class _LanJoinScreenState extends State<LanJoinScreen> {
       return;
     }
 
-    // Wait for provider to reach lobby or ready state.
-    // Use a Completer + listener so we react the instant state changes,
-    // rather than polling every 150ms and potentially missing a fast response.
+    // Wait for the host's joinAck/lobby (or a refusal).
     final completer = Completer<void>();
     void listener() {
       if (provider.isLobby || provider.isReady) {
         if (!completer.isCompleted) completer.complete();
       }
       if (provider.loadState == OfflineLoadState.error) {
-        if (!completer.isCompleted)
-          completer.completeError(provider.error ?? 'error');
+        if (!completer.isCompleted) {
+          completer.completeError(provider.errorKind);
+        }
       }
     }
 
     provider.addListener(listener);
 
     try {
-      // Also check immediately in case we already transitioned
-      if (provider.isLobby || provider.isReady) {
-        completer.complete();
-      }
+      if (provider.isLobby || provider.isReady) completer.complete();
       await completer.future.timeout(
         const Duration(seconds: 15),
         onTimeout: () => throw TimeoutException('No response from host'),
@@ -441,13 +587,21 @@ class _LanJoinScreenState extends State<LanJoinScreen> {
         context.showErrorSnackBar(context.l10n.offlineHostDidNotRespond);
       }
       provider.removeListener(listener);
+      await provider.leaveLanRoom();
       return;
     } catch (e) {
       if (mounted) {
         setState(() => _isConnecting = false);
-        context.showErrorSnackBar(context.l10n.offlineConnectionError('$e'));
+        context.showErrorSnackBar(
+          offlineErrorMessage(
+            context,
+            e is OfflineErrorKind ? e : OfflineErrorKind.other,
+            fallback: context.l10n.offlineConnectionFailed,
+          ),
+        );
       }
       provider.removeListener(listener);
+      await provider.leaveLanRoom();
       return;
     }
     provider.removeListener(listener);
@@ -469,168 +623,422 @@ class _LanJoinScreenState extends State<LanJoinScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final rooms = _rooms.where((r) => !r.isStale && !r.isFull).toList();
+    final rooms = _rooms.where((r) => !r.isFull).toList();
+    final status = _status;
+    final permissionProblem =
+        status != null &&
+        Platform.isIOS &&
+        (status.looksLikePermissionDenied || status.isFailing);
+
+    // Inside the scrolling area so a short phone (or the keyboard) never
+    // pushes the Join button off screen.
+    final notices = <Widget>[
+      if (permissionProblem)
+        _NoticeCard(
+          key: const ValueKey('lan-permission-notice'),
+          icon: Icons.lock_outline_rounded,
+          title: context.l10n.offlineLocalNetworkTitle,
+          body: context.l10n.offlineLocalNetworkBodyIos,
+          actionLabel: context.l10n.offlineOpenSettings,
+          onAction: () => launchUrl(Uri.parse('app-settings:')).ignore(),
+        )
+      else if (status != null && status.isFailing)
+        _NoticeCard(
+          key: const ValueKey('lan-discovery-failed'),
+          icon: Icons.wifi_off_rounded,
+          title: context.l10n.offlineDiscoveryUnavailable,
+          body: context.l10n.offlineNoRoomsHelpBody,
+          actionLabel: context.l10n.retry,
+          onAction: _startDiscovery,
+        ),
+    ];
 
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.offlineJoinLanRoomTitle)),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _nameCtrl,
-              decoration: InputDecoration(
-                labelText: context.l10n.offlineYourName,
-                prefixIcon: const Icon(Icons.person_outline_rounded),
-                hintText: context.l10n.offlineEnterNameToJoin,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _nameCtrl,
+                decoration: InputDecoration(
+                  labelText: context.l10n.offlineYourName,
+                  prefixIcon: const Icon(Icons.person_outline_rounded),
+                  hintText: context.l10n.offlineEnterNameToJoin,
+                ),
+                textCapitalization: TextCapitalization.words,
+                maxLength: 30,
+                onChanged: (_) => setState(() {}), // re-evaluate button state
+              ).animate().fadeIn(),
+
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  Text(
+                    context.l10n.offlineNearbyRooms,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (status == null || !status.isFailing)
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 1.5),
+                    ),
+                  const Spacer(),
+                  IconButton(
+                    key: const ValueKey('lan-rescan'),
+                    tooltip: context.l10n.retry,
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: _isConnecting ? null : _startDiscovery,
+                  ),
+                ],
               ),
-              textCapitalization: TextCapitalization.words,
-              onChanged: (_) => setState(() {}), // re-evaluate button state
-            ).animate().fadeIn(),
+              const SizedBox(height: 6),
 
-            const SizedBox(height: 24),
+              Expanded(
+                child: rooms.isEmpty
+                    ? SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Column(
+                            children: [
+                              ...notices,
+                              const ExcludeSemantics(
+                                child: Text(
+                                  '📡',
+                                  style: TextStyle(fontSize: 48),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                context.l10n.offlineScanningForRooms,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                context.l10n.offlineSameWifiHint,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              if (_showNoRoomsHelp && !permissionProblem) ...[
+                                const SizedBox(height: 16),
+                                _NoticeCard(
+                                  key: const ValueKey('lan-no-rooms-help'),
+                                  icon: Icons.help_outline_rounded,
+                                  title: context.l10n.offlineNoRoomsHelpTitle,
+                                  body: context.l10n.offlineNoRoomsHelpBody,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView(
+                        children: [
+                          ...notices,
+                          ...rooms.asMap().entries.map((e) {
+                            final room = e.value;
+                            return _RoomTile(
+                              room: room,
+                              selected:
+                                  _selectedRoom?.sessionId == room.sessionId,
+                              onTap: () => setState(() => _selectedRoom = room),
+                            ).animate(delay: (e.key * 40).ms).fadeIn();
+                          }),
+                        ],
+                      ),
+              ),
 
-            Row(
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey('lan-join-by-address'),
+                  onPressed: _isConnecting ? null : _joinByAddress,
+                  icon: const Icon(Icons.dialpad_rounded, size: 18),
+                  label: Text(context.l10n.offlineJoinByAddress),
+                ),
+              ),
+              if (_selectedRoom != null &&
+                  _selectedRoom!.sessionId.startsWith(_manualPrefix))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    _selectedRoom!.hostName,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+
+              JButton(
+                label: context.l10n.offlineJoinRoomButton,
+                onPressed:
+                    _selectedRoom != null &&
+                        _nameCtrl.text.trim().isNotEmpty &&
+                        !_isConnecting
+                    ? _join
+                    : null,
+                isLoading: _isConnecting,
+                icon: Icons.wifi_tethering_rounded,
+              ).animate(delay: 60.ms).fadeIn(),
+              if (_selectedRoom != null && _nameCtrl.text.trim().isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    context.l10n.offlineEnterNameAboveToJoin,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoomTile extends StatelessWidget {
+  const _RoomTile({
+    required this.room,
+    required this.selected,
+    required this.onTap,
+  });
+  final LanRoomDescriptor room;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.tealGreen.withValues(alpha: 0.08)
+                : theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? AppColors.tealGreen
+                  : theme.colorScheme.outlineVariant,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              const ExcludeSemantics(
+                child: Text('📡', style: TextStyle(fontSize: 24)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.offlineHostsRoom(room.hostName),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      context.l10n.offlineRoomMeta(
+                        offlineGameName(context, room.gameType),
+                        room.packName,
+                        room.playerCount,
+                        room.maxPlayers,
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: AppColors.tealGreen,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.actionLabel,
+    this.onAction,
+  });
+  final IconData icon;
+  final String title;
+  final String body;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.theme.colorScheme;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.warningAmber.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.warningAmber.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: AppColors.warningAmber),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.l10n.offlineNearbyRooms,
-                  style: theme.textTheme.titleSmall?.copyWith(
+                  title,
+                  style: context.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(width: 8),
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 1.5),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            Expanded(
-              child: rooms.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('📡', style: TextStyle(fontSize: 48)),
-                          const SizedBox(height: 12),
-                          Text(
-                            context.l10n.offlineScanningForRooms,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            context.l10n.offlineSameWifiHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView(
-                      children: rooms.asMap().entries.map((e) {
-                        final room = e.value;
-                        final isSelected =
-                            _selectedRoom?.sessionId == room.sessionId;
-
-                        return GestureDetector(
-                          onTap: () => setState(() => _selectedRoom = room),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.tealGreen.withOpacity(0.08)
-                                  : theme.colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.tealGreen
-                                    : theme.colorScheme.outlineVariant,
-                                width: isSelected ? 2 : 1,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Text(
-                                  '📡',
-                                  style: TextStyle(fontSize: 24),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        room.hostName,
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                      Text(
-                                        context.l10n.offlineRoomMeta(
-                                          offlineGameName(context, room.gameType),
-                                          room.packName,
-                                          room.playerCount,
-                                          room.maxPlayers,
-                                        ),
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (isSelected)
-                                  const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: AppColors.tealGreen,
-                                  ),
-                              ],
-                            ),
-                          ).animate(delay: (e.key * 40).ms).fadeIn(),
-                        );
-                      }).toList(),
-                    ),
-            ),
-
-            JButton(
-              label: context.l10n.offlineJoinRoomButton,
-              onPressed:
-                  _selectedRoom != null && _nameCtrl.text.trim().isNotEmpty
-                  ? _join
-                  : null,
-              isLoading: _isConnecting,
-              icon: Icons.wifi_tethering_rounded,
-            ).animate(delay: 60.ms).fadeIn(),
-            if (_selectedRoom != null && _nameCtrl.text.trim().isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  context.l10n.offlineEnterNameAboveToJoin,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                const SizedBox(height: 4),
+                Text(
+                  body,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
                   ),
                 ),
-              ),
-          ],
-        ),
+                if (actionLabel != null && onAction != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton(
+                      onPressed: onAction,
+                      child: Text(actionLabel!),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// Manual fallback: type the address shown on the host's screen. Also the
+/// diagnostic for "discovery fails but the network works".
+class _JoinByAddressDialog extends StatefulWidget {
+  const _JoinByAddressDialog();
+
+  @override
+  State<_JoinByAddressDialog> createState() => _JoinByAddressDialogState();
+}
+
+class _JoinByAddressDialogState extends State<_JoinByAddressDialog> {
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final parsed = parseManualHost(_ctrl.text);
+    if (parsed == null) {
+      setState(() => _error = context.l10n.offlineInvalidRoomAddress);
+      return;
+    }
+    final (address, port) = parsed;
+    Navigator.pop(
+      context,
+      LanRoomDescriptor(
+        // Placeholder: the real session, game and settings arrive in the
+        // host's joinAck.
+        sessionId: '${_LanJoinScreenState._manualPrefix}$address:$port',
+        hostName: context.l10n.offlineManualRoomName(address),
+        hostAddress: address,
+        port: port,
+        gameType: GameType.truthOrDare,
+        playerCount: 0,
+        maxPlayers: kLanMaxPlayers,
+        packName: '',
+        advertisedAt: DateTime.now(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.l10n.offlineJoinByAddress),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.l10n.offlineManualJoinHelp),
+          const SizedBox(height: 12),
+          // An IP address reads left-to-right in every locale.
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: TextField(
+              key: const ValueKey('lan-address-field'),
+              controller: _ctrl,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: context.l10n.offlineRoomAddressLabel,
+                hintText: context.l10n.offlineRoomAddressHint,
+                errorText: _error,
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        FilledButton(
+          key: const ValueKey('lan-address-join'),
+          onPressed: _submit,
+          child: Text(context.l10n.offlineJoinRoomButton),
+        ),
+      ],
     );
   }
 }

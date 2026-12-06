@@ -6401,4 +6401,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String avatarCollectionItemLabel(int number) {
     return 'Avatar $number';
   }
+
+  @override
+  String get offlineRoomFull => 'This room is full.';
+
+  @override
+  String get offlineGameAlreadyStarted =>
+      'This game has already started. Ask the host to start a new room.';
+
+  @override
+  String get offlineLostConnectionToHost => 'Lost connection to the host.';
+
+  @override
+  String get offlineDiscoveryUnavailable =>
+      'Can\'t search for rooms on this network right now.';
+
+  @override
+  String get offlineLocalNetworkTitle => 'Allow Local Network access';
+
+  @override
+  String get offlineLocalNetworkBodyIos =>
+      'Jma3a needs Local Network access to find and host rooms. Open Settings → Privacy & Security → Local Network and turn on Jma3a.';
+
+  @override
+  String get offlineOpenSettings => 'Open Settings';
+
+  @override
+  String get offlineNoRoomsHelpTitle => 'No rooms found yet';
+
+  @override
+  String get offlineNoRoomsHelpBody =>
+      'Check that both devices are on the same Wi-Fi (not a guest network) or the host\'s hotspot. On iPhone, Local Network access must be on for Jma3a.';
+
+  @override
+  String get offlineJoinByAddress => 'Join by address';
+
+  @override
+  String get offlineRoomAddressLabel => 'Room address';
+
+  @override
+  String get offlineRoomAddressHint => 'e.g. 192.168.1.20';
+
+  @override
+  String get offlineInvalidRoomAddress =>
+      'Enter the address shown on the host\'s screen.';
+
+  @override
+  String offlineHostAddressInfo(String address) {
+    return 'Room address: $address';
+  }
+
+  @override
+  String get offlineHostNotDiscoverable =>
+      'Nearby devices may not see this room automatically. Players can still join with “Join by address”.';
+
+  @override
+  String get offlineNoWifiToHost =>
+      'Connect to Wi-Fi or turn on your hotspot so other players can join.';
+
+  @override
+  String get offlineManualJoinHelp =>
+      'On the host\'s phone, the address is shown under the room name.';
+
+  @override
+  String offlineManualRoomName(String address) {
+    return 'Room at $address';
+  }
+
+  @override
+  String get offlineNoCardsInPack =>
+      'This pack has no cards on this device. Download it again while online, then try again.';
 }

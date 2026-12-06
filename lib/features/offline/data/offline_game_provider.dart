@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:jma3a/features/games/truth_or_dare/truth_or_dare_engine.dart';
@@ -15,6 +14,7 @@ import '../../games/truth_or_dare/domain/tod_models.dart';
 import '../../games/never_have_i_ever/never_have_i_ever_engine.dart';
 import '../../games/meme_game/meme_game_engine.dart';
 import '../domain/offline_session.dart';
+import '../services/lan_discovery.dart';
 import '../services/lan_service.dart';
 
 const _uuid = Uuid();
@@ -35,7 +35,31 @@ class LanChatMessage {
 }
 
 /// Failure kinds the offline screens render as localized messages.
-enum OfflineErrorKind { hostLeft, removedByHost, resumeFailed, connectionFailed, other }
+enum OfflineErrorKind {
+  hostLeft,
+  removedByHost,
+  resumeFailed,
+  connectionFailed,
+  roomFull,
+  gameInProgress,
+  connectionLost,
+  noCards,
+  other,
+}
+
+/// The chosen pack has no cards cached on this device.
+class OfflineNoCardsException implements Exception {
+  const OfflineNoCardsException(this.packName);
+  final String packName;
+  @override
+  String toString() => 'No cards for "$packName". Download it first.';
+}
+
+OfflineErrorKind _kindOf(Object e) =>
+    e is OfflineNoCardsException ? OfflineErrorKind.noCards : OfflineErrorKind.other;
+
+/// Most players a LAN room accepts (host included). Also advertised.
+const int kLanMaxPlayers = 12;
 
 class OfflineGameProvider extends ChangeNotifier {
   OfflineGameProvider({required OfflineRepository repository})
@@ -88,6 +112,13 @@ class OfflineGameProvider extends ChangeNotifier {
   List<LanPeerInfo> get lanPeers => _lanPeers;
   bool get lanConnected => _lanConnected;
   String? get lanError => _lanError;
+
+  /// How the host's room is being announced (null when not hosting).
+  LanAdvertiseStatus? get lanAdvertiseStatus => _lan.advertiseStatus;
+
+  /// This device's player id for LAN joins. Stable for the app's lifetime,
+  /// so a player who drops and rejoins the same room gets their seat back.
+  static final String lanPlayerId = const Uuid().v4();
   List<OfflinePlayer> get players => _session?.players ?? [];
   GameType? get gameType => _session?.gameType;
   OfflineMode? get mode => _session?.mode;
@@ -133,7 +164,7 @@ class OfflineGameProvider extends ChangeNotifier {
       _setLoadState(OfflineLoadState.ready);
     } catch (e, st) {
       AppLogger.error('startPassAndPlay failed', error: e, stackTrace: st);
-      _setLoadState(OfflineLoadState.error, error: e.toString());
+      _setLoadState(OfflineLoadState.error, error: e.toString(), kind: _kindOf(e));
     }
   }
 
@@ -141,6 +172,13 @@ class OfflineGameProvider extends ChangeNotifier {
   Future<bool> resumeActiveSession() async {
     final session = await _repo.getActiveSession();
     if (session == null || session.stateSnapshot == null) return false;
+    // A LAN game left behind by a killed app cannot continue on one phone
+    // (no room, no other players): close it instead of opening a game
+    // nobody can act in.
+    if (session.mode == OfflineMode.lan) {
+      await _repo.endSession(session.id);
+      return false;
+    }
     _setLoadState(OfflineLoadState.loading);
     try {
       await _initEngine(session, isLanClient: false);
@@ -203,7 +241,7 @@ class OfflineGameProvider extends ChangeNotifier {
           .toList();
 
       final sessionId = _uuid.v4();
-      final hostIp = await _resolveLocalIp();
+      final hostIp = await _lan.resolveLanAddress() ?? '0.0.0.0';
 
       final descriptor = LanRoomDescriptor(
         sessionId: sessionId,
@@ -212,7 +250,7 @@ class OfflineGameProvider extends ChangeNotifier {
         port: _dataPort,
         gameType: gameType,
         playerCount: players.length,
-        maxPlayers: 12,
+        maxPlayers: kLanMaxPlayers,
         packName: packName,
         advertisedAt: DateTime.now(),
         maxRounds: config.maxRounds,
@@ -222,6 +260,7 @@ class OfflineGameProvider extends ChangeNotifier {
       );
 
       await _lan.startHost(descriptor: descriptor);
+      _lan.admission = _admitLanPlayer;
 
       final session = OfflineSession(
         id: sessionId,
@@ -248,7 +287,8 @@ class OfflineGameProvider extends ChangeNotifier {
       AppLogger.info('LAN host lobby ready: $sessionId');
     } catch (e, st) {
       AppLogger.error('startLanHost failed', error: e, stackTrace: st);
-      _setLoadState(OfflineLoadState.error, error: e.toString());
+      await _lan.stop();
+      _setLoadState(OfflineLoadState.error, error: e.toString(), kind: _kindOf(e));
     }
   }
 
@@ -272,13 +312,8 @@ class OfflineGameProvider extends ChangeNotifier {
   Future<void> startDiscovery() async {
     _discoveredRooms = [];
     await _lan.startDiscovery();
-    _lan.roomStream.listen((room) {
-      _discoveredRooms = [
-        ..._discoveredRooms.where(
-          (r) => r.sessionId != room.sessionId && !r.isStale,
-        ),
-        room,
-      ];
+    _lan.roomsStream.listen((rooms) {
+      _discoveredRooms = rooms;
       _scheduleNotify();
     });
   }
@@ -318,6 +353,61 @@ class OfflineGameProvider extends ChangeNotifier {
       );
       return false;
     }
+  }
+
+  /// Joiner: abandon a connection that did not end in the lobby (timeout,
+  /// refused). Discovery keeps running so another room can be picked.
+  Future<void> leaveLanRoom() async {
+    if (_isLanHost) return;
+    await _msgSub?.cancel();
+    await _disconnSub?.cancel();
+    _msgSub = null;
+    _disconnSub = null;
+    await _lan.disconnectFromHost();
+    _clientPlayerId = null;
+    _clientPlayerName = null;
+    reset();
+  }
+
+  /// Leave LAN play for good (host backed out of the lobby, anyone left the
+  /// game screen or pressed "Back to menu"): the host tells everyone the
+  /// room is closed and stops advertising it; a joiner disconnects. The
+  /// provider outlives these screens (it belongs to the Offline menu), so
+  /// without this a host's room would stay discoverable after they left.
+  /// A LAN game cannot be resumed alone, so the host's session is ended
+  /// rather than offered for "Resume".
+  Future<void> leaveLan() async {
+    final wasLan = _session?.mode == OfflineMode.lan || _lan.isRunning;
+    if (!wasLan) return;
+    if (_isLanHost && _session != null) {
+      _lan.broadcastMessage(
+        LanMessage(
+          type: LanMessageType.leave,
+          senderId: 'host',
+          payload: {'reason': LanLeaveReason.hostQuit},
+          ts: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+      await _repo.endSession(_session!.id);
+    }
+    _snapshotTimer?.cancel();
+    await _msgSub?.cancel();
+    await _peerSub?.cancel();
+    await _disconnSub?.cancel();
+    _msgSub = null;
+    _peerSub = null;
+    _disconnSub = null;
+    await _lan.stop();
+    _clientPlayerId = null;
+    _clientPlayerName = null;
+    reset();
+  }
+
+  /// Host: re-announce the room (app resumed, network changed).
+  Future<void> refreshLanAdvertising() async {
+    if (!_isLanHost) return;
+    await _lan.refreshAdvertising();
+    _scheduleNotify();
   }
 
   // ── Chat ───────────────────────────────────────────────────────────────────
@@ -469,32 +559,27 @@ class OfflineGameProvider extends ChangeNotifier {
         }
 
       case LanMessageType.lobbyUpdate:
-        final players = (msg.payload['players'] as List? ?? [])
-            .map(
-              (p) => OfflinePlayer(
+        final players = <OfflinePlayer>[
+          for (final p in (msg.payload['players'] as List? ?? const []))
+            if (p is Map && p['id'] is String && p['name'] is String)
+              OfflinePlayer(
                 id: p['id'] as String,
                 name: p['name'] as String,
                 seatOrder: p['seat'] as int? ?? 0,
+                isConnected: p['connected'] as bool? ?? true,
               ),
-            )
-            .toList();
+        ];
         if (_session != null) {
           _session = _session!.copyWithPlayers(players);
 
-          // Adopt the UUID the host assigned us (matched by name)
-          // The host creates players with uuid.v4() — we must use that
-          // ID as our identity so isMyTurn works correctly
-          final myEntry = players.firstWhere(
-            (p) => p.name == _clientPlayerName,
-            orElse: () =>
-                players.lastOrNull ??
-                OfflinePlayer(
-                  id: _clientPlayerId ?? '',
-                  name: '',
-                  seatOrder: 0,
-                ),
-          );
-          if (myEntry.id != _clientPlayerId) {
+          // The host seats joiners under the id they joined with, so our
+          // own id is in the list. Matching by name would let two players
+          // called "Sara" swap identities; the name is only a fallback for
+          // hosts on older builds that assigned their own ids.
+          final myEntry =
+              players.where((p) => p.id == _clientPlayerId).firstOrNull ??
+              players.where((p) => p.name == _clientPlayerName).singleOrNull;
+          if (myEntry != null && myEntry.id != _clientPlayerId) {
             AppLogger.info(
               'Client: adopting host-assigned ID '
               '${myEntry.id} (was $_clientPlayerId)',
@@ -546,11 +631,23 @@ class OfflineGameProvider extends ChangeNotifier {
 
       case LanMessageType.leave:
         final reason = msg.payload['reason'] as String? ?? '';
-        if (reason == 'host_quit') {
+        if (reason == LanLeaveReason.hostQuit) {
           _setLoadState(
             OfflineLoadState.error,
             error: 'The host left the game.',
             kind: OfflineErrorKind.hostLeft,
+          );
+        } else if (reason == LanLeaveReason.roomFull) {
+          _setLoadState(
+            OfflineLoadState.error,
+            error: 'The room is full.',
+            kind: OfflineErrorKind.roomFull,
+          );
+        } else if (reason == LanLeaveReason.inProgress) {
+          _setLoadState(
+            OfflineLoadState.error,
+            error: 'The game has already started.',
+            kind: OfflineErrorKind.gameInProgress,
           );
         } else {
           _setLoadState(
@@ -737,6 +834,12 @@ class OfflineGameProvider extends ChangeNotifier {
       (_engine as NeverHaveIEverEngine).init(ids);
     else if (_engine is MemeGameEngine)
       (_engine as MemeGameEngine).init(ids);
+    // Cards exist but none is playable with these settings (e.g. an all-18+
+    // pack with 18+ off): fail with a clear message instead of a game
+    // that opens on an empty card.
+    if (!offlineHasOpeningCard(_engine!.currentState)) {
+      throw OfflineNoCardsException(session.packName);
+    }
   }
 
   Future<List<dynamic>> _loadCards(OfflineSession session) async {
@@ -746,7 +849,7 @@ class OfflineGameProvider extends ChangeNotifier {
       allowSpicy: session.config.allowSpicy,
     );
     if (todCards.isEmpty && session.packId.isNotEmpty)
-      throw Exception('No cards for "${session.packName}". Download it first.');
+      throw OfflineNoCardsException(session.packName);
     return switch (session.gameType) {
       GameType.neverHaveIEver => todCards.map((c) {
         var t = c.content;
@@ -770,18 +873,15 @@ class OfflineGameProvider extends ChangeNotifier {
     _peerSub = _lan.peerStream.listen((peers) {
       _lanPeers = peers;
       if (_isLanHost && _session != null) {
-        final host = _session!.players.first;
-        final all = [
-          host,
-          ...peers.asMap().entries.map(
-            (e) => OfflinePlayer(
-              id: e.value.playerId,
-              name: e.value.playerName,
-              seatOrder: e.key + 1,
-            ),
-          ),
-        ];
+        final all = lanSeatPlayers(
+          current: _session!.players,
+          peers: [for (final p in peers) (id: p.playerId, name: p.playerName)],
+          gameStarted: _state != null,
+        );
         _session = _session!.copyWithPlayers(all);
+        _lan.updateAdvertisedRoom(
+          playerCount: all.where((p) => p.isConnected).length,
+        );
 
         // Re-init engine player order if game not started yet
         if (_state == null && _engine != null) {
@@ -820,12 +920,30 @@ class OfflineGameProvider extends ChangeNotifier {
 
     _disconnSub?.cancel();
     _disconnSub = _lan.disconnectStream.listen((playerId) {
+      // Joiner: our own connection to the host ended without a "leave"
+      // message (host app killed, Wi-Fi lost, host went silent).
+      if (!_isLanHost && playerId == _clientPlayerId) {
+        if (_loadState != OfflineLoadState.error &&
+            _loadState != OfflineLoadState.gameOver) {
+          _lanConnected = false;
+          _setLoadState(
+            OfflineLoadState.error,
+            error: 'Lost connection to the host.',
+            kind: OfflineErrorKind.connectionLost,
+          );
+        }
+        return;
+      }
       if (_session != null) {
         _session = _session!.copyWithPlayers(
           _session!.players
               .map((p) => p.id == playerId ? p.copyWith(isConnected: false) : p)
               .toList(),
         );
+        if (_settleDisconnectedPlayers()) {
+          _onEngineStateChanged();
+          _broadcastState();
+        }
         _scheduleNotify();
       }
     });
@@ -833,6 +951,15 @@ class OfflineGameProvider extends ChangeNotifier {
 
   // ── Snapshot ───────────────────────────────────────────────────────────────
   void _onEngineStateChanged() {
+    // NHIE keeps going with an empty card when its deck runs out before the
+    // round limit (ToD and Meme already end themselves). The engine is
+    // shared with online play, so the offline rule lives here.
+    final engine = _engine;
+    if (engine is NeverHaveIEverEngine && offlineDeckExhausted(engine.currentState)) {
+      engine.forceEnd();
+      _state = engine.currentState;
+    }
+    _settleDisconnectedPlayers();
     _eventsSinceSnapshot++;
     if (_engine?.isGameOver == true) {
       _loadState = OfflineLoadState.gameOver;
@@ -911,27 +1038,51 @@ class OfflineGameProvider extends ChangeNotifier {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-  Future<String> _resolveLocalIp() async {
+  static const _dataPort = kLanDataPort;
+
+  bool _settling = false;
+
+  /// Host, mid-game: keep the round moving when a seated player has dropped
+  /// out (see [settleDisconnectedPlayers]). Returns true if it changed the
+  /// game.
+  bool _settleDisconnectedPlayers() {
+    final engine = _engine;
+    final session = _session;
+    if (_settling || !_isLanHost || engine == null || session == null) {
+      return false;
+    }
+    if (_state == null || engine.isGameOver) return false;
+    final gone = {
+      for (final p in session.players)
+        if (!p.isConnected) p.id,
+    };
+    if (gone.isEmpty) return false;
+    _settling = true;
     try {
-      final ifaces = await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-        includeLinkLocal: false,
+      final changed = settleDisconnectedPlayers(
+        engine,
+        gone: gone,
+        hostId: session.players.first.id,
       );
-      for (final iface in ifaces) {
-        final n = iface.name.toLowerCase();
-        if (n.contains('wlan') ||
-            n.contains('wifi') ||
-            n.contains('ap') ||
-            n.contains('en0')) {
-          return iface.addresses.first.address;
-        }
-      }
-      if (ifaces.isNotEmpty) return ifaces.first.addresses.first.address;
-    } catch (_) {}
-    return '0.0.0.0';
+      if (changed) _state = engine.currentState;
+      return changed;
+    } finally {
+      _settling = false;
+    }
   }
 
-  static const _dataPort = 47890;
+  /// Host admission policy (see [LanAdmission]): players already seated may
+  /// always reconnect; new players are refused once the game has started or
+  /// the room is full.
+  String? _admitLanPlayer(String playerId) {
+    final s = _session;
+    if (s == null) return null;
+    final seated = s.players.any((p) => p.id == playerId);
+    if (seated) return null;
+    if (_state != null) return LanLeaveReason.inProgress;
+    if (s.players.length >= kLanMaxPlayers) return LanLeaveReason.roomFull;
+    return null;
+  }
 
   @override
   void dispose() {
@@ -944,7 +1095,7 @@ class OfflineGameProvider extends ChangeNotifier {
           LanMessage(
             type: LanMessageType.leave,
             senderId: 'host',
-            payload: {'reason': 'host_quit'},
+            payload: {'reason': LanLeaveReason.hostQuit},
             ts: DateTime.now().millisecondsSinceEpoch,
           ),
         );
@@ -956,4 +1107,107 @@ class OfflineGameProvider extends ChangeNotifier {
     _lan.stop().ignore();
     super.dispose();
   }
+}
+
+/// Host seating: who is in the session after the connected-peer list
+/// changed. Before the game starts the lobby simply mirrors who is
+/// connected. Once it has started, seats are fixed (the engine's turn order
+/// references them): a dropped player keeps their seat, marked
+/// disconnected, and gets it back on rejoining with the same id.
+@visibleForTesting
+List<OfflinePlayer> lanSeatPlayers({
+  required List<OfflinePlayer> current,
+  required List<({String id, String name})> peers,
+  required bool gameStarted,
+}) {
+  final host = current.first;
+  if (!gameStarted) {
+    return [
+      host,
+      for (final (i, p) in peers.indexed)
+        OfflinePlayer(id: p.id, name: p.name, seatOrder: i + 1),
+    ];
+  }
+  final connected = {for (final p in peers) p.id};
+  return [
+    for (final p in current)
+      p.id == host.id ? p : p.copyWith(isConnected: connected.contains(p.id)),
+  ];
+}
+
+/// True when the opening state shows a card/prompt (ToD draws on choice, so
+/// it always starts fine).
+@visibleForTesting
+bool offlineHasOpeningCard(GameEngineState? state) => switch (state) {
+  NhieState s => s.currentCard != null,
+  MemeState s => s.currentPrompt != null,
+  _ => true,
+};
+
+/// NHIE ran out of cards before reaching its round limit.
+@visibleForTesting
+bool offlineDeckExhausted(GameEngineState? state) =>
+    state is NhieState && !state.isOver && state.currentCard == null;
+
+/// Host-side rule for a seated LAN player who dropped out mid-game ([gone]):
+/// play continues without them, using only the engines' own events, the
+/// way the round timer already closes a round on stragglers.
+///
+/// * Meme, submitting: once every *connected* player has submitted, close
+///   submissions (same event the round timer sends).
+/// * Meme, voting: record a pass for each gone player (a pass already
+///   counts toward round completion and scores nobody).
+/// * Truth or Dare: a gone player's turn is skipped before they pick.
+/// * Never Have I Ever: nothing to do here; the host's "Next card" only
+///   waits for connected players (offline_play_screen.dart).
+///
+/// Returns true if the engine state changed.
+@visibleForTesting
+bool settleDisconnectedPlayers(
+  BaseGameEngine engine, {
+  required Set<String> gone,
+  required String hostId,
+}) {
+  if (gone.isEmpty || engine.isGameOver) return false;
+  final ts = DateTime.now().millisecondsSinceEpoch;
+  var changed = false;
+
+  final st = engine.currentState;
+  if (st is MemeState) {
+    if (st.phase == MemePhase.submitting) {
+      final connected = st.playerOrder.where((id) => !gone.contains(id));
+      final waitingOnlyForGone =
+          connected.isNotEmpty &&
+          connected.every(st.submissions.containsKey) &&
+          st.playerOrder.any((id) => !st.submissions.containsKey(id));
+      if (waitingOnlyForGone) {
+        engine.handleEvent(MemeTimerExpiredEvent(userId: hostId, ts: ts));
+        changed = true;
+      }
+    }
+    final v = engine.currentState;
+    if (v is MemeState && v.phase == MemePhase.voting) {
+      for (final id in v.playerOrder) {
+        if (!gone.contains(id)) continue;
+        final now = engine.currentState as MemeState;
+        if (now.phase != MemePhase.voting) break;
+        if (now.votes.containsKey(id) || now.passes.contains(id)) continue;
+        engine.handleEvent(MemePassEvent(userId: id, ts: ts));
+        changed = true;
+      }
+    }
+  } else if (st is TodState) {
+    // Bounded: at most one lap, even if everyone but the host is gone.
+    for (var i = 0; i < st.playerOrder.length; i++) {
+      final now = engine.currentState as TodState;
+      if (now.isOver ||
+          now.phase != TodTurnPhase.choosingType ||
+          !gone.contains(now.currentPlayerId)) {
+        break;
+      }
+      engine.advanceTurn();
+      changed = true;
+    }
+  }
+  return changed;
 }

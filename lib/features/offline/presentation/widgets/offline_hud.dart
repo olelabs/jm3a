@@ -120,7 +120,7 @@ class _TurnDots extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           width: isCurrent ? 10 : 5,
           height: isCurrent ? 10 : 5,
-          margin: const EdgeInsets.only(left: 3),
+          margin: const EdgeInsetsDirectional.only(start: 3),
           decoration: BoxDecoration(
             color: isCurrent
                 ? AppColors.navyBlue

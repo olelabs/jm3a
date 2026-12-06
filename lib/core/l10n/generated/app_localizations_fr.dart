@@ -6496,4 +6496,74 @@ class AppLocalizationsFr extends AppLocalizations {
   String avatarCollectionItemLabel(int number) {
     return 'Avatar $number';
   }
+
+  @override
+  String get offlineRoomFull => 'Cette salle est complète.';
+
+  @override
+  String get offlineGameAlreadyStarted =>
+      'Cette partie a déjà commencé. Demandez à l\'hôte de créer une nouvelle salle.';
+
+  @override
+  String get offlineLostConnectionToHost => 'Connexion à l\'hôte perdue.';
+
+  @override
+  String get offlineDiscoveryUnavailable =>
+      'Impossible de rechercher des salles sur ce réseau pour le moment.';
+
+  @override
+  String get offlineLocalNetworkTitle => 'Autorisez l\'accès au réseau local';
+
+  @override
+  String get offlineLocalNetworkBodyIos =>
+      'Jma3a a besoin d\'accéder au réseau local pour trouver et héberger des salles. Ouvrez Réglages → Confidentialité et sécurité → Réseau local et activez Jma3a.';
+
+  @override
+  String get offlineOpenSettings => 'Ouvrir les Réglages';
+
+  @override
+  String get offlineNoRoomsHelpTitle => 'Aucune salle trouvée pour l\'instant';
+
+  @override
+  String get offlineNoRoomsHelpBody =>
+      'Vérifiez que les deux appareils sont sur le même Wi-Fi (pas un réseau invité) ou sur le point d\'accès de l\'hôte. Sur iPhone, l\'accès au réseau local doit être activé pour Jma3a.';
+
+  @override
+  String get offlineJoinByAddress => 'Rejoindre par adresse';
+
+  @override
+  String get offlineRoomAddressLabel => 'Adresse de la salle';
+
+  @override
+  String get offlineRoomAddressHint => 'ex. 192.168.1.20';
+
+  @override
+  String get offlineInvalidRoomAddress =>
+      'Saisissez l\'adresse affichée sur l\'écran de l\'hôte.';
+
+  @override
+  String offlineHostAddressInfo(String address) {
+    return 'Adresse de la salle : $address';
+  }
+
+  @override
+  String get offlineHostNotDiscoverable =>
+      'Les appareils à proximité risquent de ne pas voir cette salle automatiquement. Les joueurs peuvent toujours rejoindre via « Rejoindre par adresse ».';
+
+  @override
+  String get offlineNoWifiToHost =>
+      'Connectez-vous au Wi-Fi ou activez votre point d\'accès pour que les autres joueurs puissent rejoindre.';
+
+  @override
+  String get offlineManualJoinHelp =>
+      'Sur le téléphone de l\'hôte, l\'adresse s\'affiche sous le nom de la salle.';
+
+  @override
+  String offlineManualRoomName(String address) {
+    return 'Salle à $address';
+  }
+
+  @override
+  String get offlineNoCardsInPack =>
+      'Ce pack n\'a aucune carte sur cet appareil. Téléchargez-le à nouveau en étant connecté, puis réessayez.';
 }
